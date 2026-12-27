@@ -425,17 +425,22 @@ function tick(){ // um passo fixo de DT segundos
   if(T.n%20===0)second();
   if(Math.floor(G.m)>m0&&!G.bat)monthly()}
 
-const PRIO=['prefeitura','q_trigo','pesca','celeiro','mercado','engenheiro','vigia','escorpiao','balista','caserna','termas','hospicio','hospital','templo','forum','armazem'];
+const PRIO=['prefeitura','engenheiro','q_trigo','pesca','celeiro','mercado','vigia','escorpiao','balista','caserna','termas','hospicio','hospital','templo','forum','armazem'];
+const CIVIL=.5,ORDEM={prefeitura:1,engenheiro:1},EQUIPA=3,ESSENC=['prefeitura','engenheiro','q_trigo','pesca','celeiro','mercado'];   // o exército nunca leva mais de metade dos trabalhadores
 function labor(){
   if(G.bat&&!G.bat.cid){for(const b of vals(G))b.w=B[b.t].w||0;const a=Math.floor(G.pop*.5);G.lab={adult:a,force:a,need:a,min:a,free:0,emp:a};return}
-  const adult=Math.floor(G.pop*.5),f=Math.max(0,adult-T.sol.filter(s=>!s.imp).length*SOLDIER_LABOR-T.nau.reduce((a,u)=>a+NAU[u.typ].gente,0));let left=f,need=0,min=0;
+  const adult=Math.floor(G.pop*.5),mil=T.sol.filter(s=>!s.imp).length*SOLDIER_LABOR+T.nau.reduce((a,u)=>a+NAU[u.typ].gente,0),f=Math.max(Math.ceil(adult*CIVIL),adult-mil);let left=f,need=0,min=0;
   const L=vals(G).filter(b=>B[b.t].w&&(b.rd>=0||B[b.t].wall));for(const b of L)if(!b.off){need+=B[b.t].w;min+=B[b.t].min}
   const pr=b=>{const i=PRIO.indexOf(b.t);return(i<0?50:i)+(b.pri?-100:0)};L.sort((a,b)=>pr(a)-pr(b)||a.id-b.id);
+  // com falta de gente, primeiro um edifício essencial de cada tipo, depois o segundo de cada, e só no fim o resto
+  const curto=f<min;if(curto){const v={},k=new Map();for(const b of L){const e=ESSENC.indexOf(b.t),n=e<0||b.off?0:v[b.t]=(v[b.t]||0)+1;k.set(b,b.pri?-1:e<0?1e4:n*10+e)}L.sort((a,b)=>k.get(a)-k.get(b))}
   for(const b of vals(G))if(B[b.t].w&&!L.includes(b))b.w=0;
   // primeiro o mínimo de cada um, por prioridade; o que sobra reparte-se por todos
-  for(const b of L){b.w=b.off?0:Math.min(B[b.t].min,left);left-=b.w}
+  // com falta de gente, cada posto de prefeitos e de engenheiros fica com equipa reduzida, para sobrar gente para a comida
+  for(const b of L){b.w=b.off?0:Math.min(curto&&ORDEM[b.t]&&!b.pri?EQUIPA:B[b.t].min,left);left-=b.w}
+  if(curto)for(const b of L)if(ORDEM[b.t]&&!b.off&&left>0){const n=Math.min(left,Math.max(0,B[b.t].min-b.w));b.w+=n;left-=n}
   const vagas=need-min,k=vagas>0?Math.min(1,left/vagas):0;if(k>0)for(const b of L){if(b.off)continue;const n=Math.min(left,k<1?Math.floor((B[b.t].w-B[b.t].min)*k):B[b.t].w-B[b.t].min);b.w+=n;left-=n}
-  G.lab={adult,force:f,need,min,free:left,emp:f-left}}
+  G.lab={adult,force:f,need,min,free:left,emp:f-left,mil:adult-f}}
 
 const POUCOS=40;  // uma povoação tão pequena recebe sempre gente: sem isto, uma cidade vazia ficava sem ninguém para sempre
 function second(){
@@ -477,8 +482,8 @@ function updB(b,dt){
   if(b.hp<=0){removeB(b,true);return}
   // riscos
   const risk=LV().risk*dif().r*(G.drought>0?1.5:1);
-  if(d.fr&&(b.t!=='casa'||b.pop>0)){b.fr=Math.min(100,b.fr+d.fr*risk*dt*.62);if(b.fr>70&&R()<(b.fr-68)*.00042*dt*2)ignite(b)}
-  if(d.dr){b.dr=Math.min(100,b.dr+d.dr*risk*dt*.5);if(b.dr>78&&R()<(b.dr-76)*.0004*dt*2){msg(d.n+' desabou. Faltam engenheiros.','alerta',b);fxDust(b);removeB(b,true);return}}
+  if(d.fr&&(b.t!=='casa'||b.pop>0)){b.fr=Math.min(100,b.fr+d.fr*risk*dt*(d.w&&!b.w?.25:.62));if(b.fr>70&&R()<(b.fr-68)*.00042*dt*2&&acidente('fogo',risk))ignite(b,semServico(b,'prefeitura'))}
+  if(d.dr){b.dr=Math.min(100,b.dr+d.dr*risk*dt*.5);if(b.dr>78&&R()<(b.dr-76)*.0004*dt*2&&acidente('queda',risk)){msg(d.n+' desabou. '+semServico(b,'engenheiro'),'alerta',b);fxDust(b);removeB(b,true);return}}
   const e=eff(b);
   if(b.t==='casa')return updHouse(b,dt);
   // produção
@@ -499,7 +504,13 @@ function updB(b,dt){
   if(b.t==='academia'&&e>.2)for(const k in G.legs){const l=G.legs[k];if(l.mode==='forte'&&l.fort){l.xp=Math.min(1.5,l.xp+dt*.0028*e);l.moral=Math.min(100,l.moral+dt*.12*e)}}
   if(d.am&&b.ammo<=6){if(stock('madeira')>=1){take('madeira',1);b.ammo+=30}else if(G.money>25){pay(14,'army');b.ammo+=16}}}
 const near=(b,r)=>{const s=new Set();for(let y=b.y-r;y<b.y+b.s+r;y++)for(let x=b.x-r;x<b.x+b.s+r;x++){const o=bAt(x,y);if(o&&o!==b)s.add(o)}return[...s]};
-function ignite(b){if(b.burn||STONE[b.t])return;b.burn=.1;b.fr=0;msg('Fogo: '+B[b.t].n+'!','alerta',b);snd('fire')}
+// um acidente de cada vez: o intervalo mínimo é menor nas cidades grandes e nos níveis com mais risco
+function acidente(k,risk){const c=T.acid=T.acid||{};if(G.t<(c[k]||0))return 0;const n=vals(G).filter(b=>!STONE[b.t]).length;c[k]=G.t+MONTH*clamp(90/Math.max(1,n),.6,3)/Math.max(.3,risk);return 1}
+// diz porque é que o serviço não chegou a este edifício
+function semServico(b,t){const e=t==='engenheiro',L=T.by[t]||[];if(!L.length)return e?(LV().allow.includes(t)?'Constrói um posto de engenheiros.':'Ficou velho e sem reparação.'):'Constrói uma prefeitura.';
+  if(!L.some(p=>eff(p)>.15))return e?'Os engenheiros não têm trabalhadores.':'As prefeituras não têm trabalhadores.';
+  return e?'Nenhum engenheiro passa nesta rua.':'Nenhum prefeito passa nesta rua.'}
+function ignite(b,pq){if(b.burn||STONE[b.t])return;b.burn=.1;b.fr=0;msg('Fogo: '+B[b.t].n+'!'+(pq?' '+pq:''),'alerta',b);snd('fire')}
 const needs=(o,g)=>{const d=B[o.t];return d.inp&&d.inp[g]&&!o.burn&&(o.st[g]||0)+(incoming(o,g))<2};
 const incoming=(o,g)=>{let n=0;for(const u of G.u)if(u.k==='carro'&&u.to===o.id&&u.g===g&&!u.dead&&!u.back)n+=u.n;return n};
 function dest(b,g){const a=adjRoads(b);if(!a.length)return null;
@@ -561,21 +572,26 @@ const servable=(x,y)=>{for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const o=bAt(
 // Prefeitos e engenheiros enviados a emergências (andam fora da estrada)
 function dispatch(){
   const act=G.u.filter(u=>u.k==='resp'&&!u.dead),cnt=(id,k)=>act.filter(u=>u.to===id&&u.sv===k).length;
-  const send=(type,sv,tg,max,mine)=>{let best=null,bd=32;for(const p of T.by[type]||[]){if(eff(p)<.25||act.filter(u=>u.from===p.id).length>=mine)continue;const d=Math.hypot(p.x-tg.x,p.y-tg.y);if(d<bd){bd=d;best=p}}
+  const send=(type,sv,tg,max,mine,bd=32)=>{let best=null;for(const p of T.by[type]||[]){if(eff(p)<.25||act.filter(u=>u.from===p.id).length>=mine)continue;const d=Math.hypot(p.x-tg.x,p.y-tg.y);if(d<bd){bd=d;best=p}}
     if(!best)return;const c=i=>{const o=G.b[G.bid[i]];return o&&o.id===tg.id?1:costAlly(i)};const s=[];for(let j=0;j<tg.s;j++)for(let i=0;i<tg.s;i++)s.push([I(tg.x+i,tg.y+j),0]);
     const a=best.rd>=0?best.rd:I(best.x,best.y),f=field(s,c),p=[a];let i=a;for(let k=0;k<200;k++){const o=G.b[G.bid[i]];if(o&&o.id===tg.id)break;i=stepField(f,i%G.N,(i/G.N|0),c);if(i<0)break;const q=G.b[G.bid[i]];if(q&&q.id===tg.id)break;p.push(i)}
     if(i<0)return;const u=addU({k:'resp',sv,x:a%G.N+.5,y:(a/G.N|0)+.5,path:p,pi:0,to:tg.id,from:best.id,rub:tg.rub});act.push(u)};
   for(const b of vals(G))if(b.burn&&cnt(b.id,'prefeito')<2)send('prefeitura','prefeito',b,2,3);
+  // o edifício em maior risco dentro do alcance de um posto recebe uma visita: uma por chamada, e sem insistir se não houver caminho
+  if(!T.ini.length){const V=T.vis=T.vis||{};for(const[k,t,sv,lim]of[['dr','engenheiro','engenheiro',70],['fr','prefeitura','prefeito',62]]){if(!(T.by[t]||[]).some(p=>eff(p)>=.25))continue;let x=null;
+    for(const b of vals(G))if(!b.burn&&b[k]>lim&&(!x||b[k]>x[k])&&(k==='dr'||b.t!=='casa'||b.pop>0)&&!(V[k+b.id]>G.t)&&T.by[t].some(p=>Math.hypot(p.x-b.x,p.y-b.y)<ALCP)&&!cnt(b.id,sv))x=b;
+    if(x){V[k+x.id]=G.t+15;send(t,sv,x,1,2,ALCP)}}}
   if(!T.ini.length){for(const b of vals(G))if(!b.burn&&b.t!=='casa'&&b.hp<B[b.t].hp*.9&&!cnt(b.id,'engenheiro'))send('engenheiro','engenheiro',b,1,2);
     if(act.length<6&&(T.by.engenheiro||[]).length){const L=[];for(let i=0;i<G.N*G.N;i++)if(G.rub[i]&&!G.ruins[i])L.push(i);if(L.length){const i=pick(L);send('engenheiro','engenheiro',{id:-1-i,x:i%G.N,y:i/G.N|0,s:1,rub:i+1},1,1)}}}}
+const ALCP=17;   // alcance da ronda de um posto
 const MOLHA=7;   // segundos de baldes para apagar um fogo
 function responder(u){
   if(u.back){if(follow(u,2))u.dead=1;return}
   if(!follow(u,2.5))return;const b=G.b[u.to],home=()=>{u.back=1;u.path=u.path.slice().reverse();u.pi=0};
   if(u.rub){u.wk=(u.wk||0)+DT;if(u.wk>3){const i=u.rub-1;if(G.rub[i]){G.rub[i]=0;touch(i%G.N,i/G.N|0)}home()}return}
   if(!b)return home();u.act=1;
-  if(u.sv==='prefeito'){if(!b.burn)return u.act=0,home();b.wet=(b.wet||0)+DT;b.hp+=B[b.t].hp*.017*DT;if(b.wet>MOLHA){(T.apag||(T.apag={}))[b.id]={t:G.t,a:.3+(1-clamp(b.hp/B[b.t].hp))*.8};b.burn=0;b.wet=0;b.fr=0;u.act=0;msg('Fogo apagado: '+B[b.t].n+'.','bom');home()}}
-  else{const M=B[b.t].hp;b.hp=Math.min(M,b.hp+M*.05*DT+8*DT);if(b.hp>=M||T.ini.length){u.act=0;home()}}}
+  if(u.sv==='prefeito'){if(!b.burn)return b.fr=0,b.pf=G.t,u.act=0,home();b.wet=(b.wet||0)+DT;b.hp+=B[b.t].hp*.017*DT;if(b.wet>MOLHA){(T.apag||(T.apag={}))[b.id]={t:G.t,a:.3+(1-clamp(b.hp/B[b.t].hp))*.8};b.burn=0;b.wet=0;b.fr=0;u.act=0;msg('Fogo apagado: '+B[b.t].n+'.','bom');home()}}
+  else{b.dr=0;const M=B[b.t].hp;b.hp=Math.min(M,b.hp+M*.05*DT+8*DT);if(b.hp>=M||T.ini.length){u.act=0;home()}}}
 
 // ----- calendário -----
 function monthly(){vias();povosMes();{const e=estacao();if(T.estQ!==e){T.estQ=e;for(const k in T.ch)(T.sj=T.sj||{})[k]=1}}
@@ -916,11 +932,11 @@ function conselhos(){const o=[],add=(p,t,f,at,op)=>o.push({p,t,f,at,op}),A=LV().
   const iso=V.filter(b=>b.rd<0&&(B[b.t].w||b.t==='casa')&&!B[b.t].wall);if(iso.length)add(9,pl(iso.length,'edifício sem estrada','edifícios sem estrada'),'Leva uma estrada até lá.',one(iso),'estrada');
   if(G.pop>30&&T.foodM<1.5)add(9,'Comida para '+T.foodM.toFixed(1).replace('.',',')+' meses','Faz mais quintas'+(A.includes('pesca')?' ou cais de pesca':'')+' e verifica o celeiro.',null,'q_trigo');
   const fome=C.filter(b=>b.food<=0);if(G.pop>60&&fome.length>C.length*.15)add(8,pl(fome.length,'casa sem comida','casas sem comida'),'Falta um mercado perto destas casas.',one(fome),'mercado');
-  if((L.min??L.need)>L.force&&G.pop>40)add(8,'Faltam '+((L.min??L.need)-L.force)+' trabalhadores','Constrói casas ou fecha edifícios que não precisas.',null,'casa');
+  if((L.min??L.need)>L.force&&G.pop>40)add(8,'Faltam '+((L.min??L.need)-L.force)+' trabalhadores',(L.mil>L.force*.25?'O exército ocupa '+L.mil+' trabalhadores. ':'')+'Constrói casas ou fecha edifícios que não precisas.',null,'casa');
   if(L.free>L.force*.14&&G.pop>100)add(6,L.free+' pessoas sem trabalho','Constrói oficinas, quintas ou serviços.');
   const seca=C.filter(b=>{const i=I(b.x,b.y);return!((T.cov[i]|T.cov[I(b.x+1,b.y+1)])&3)});if(seca.length)add(8,pl(seca.length,'casa sem água','casas sem água'),A.includes('fonte')?'Coloca uma fonte ou um poço.':'Coloca um poço.',one(seca),A.includes('fonte')?'fonte':'poco');
-  const fr=V.filter(b=>B[b.t].fr&&b.fr>55);if(fr.length>1)add(7,pl(fr.length,'edifício','edifícios')+' em risco de fogo','Falta uma prefeitura nesta zona.',one(fr),'prefeitura');
-  const dr=V.filter(b=>B[b.t].dr&&b.dr>60);if(dr.length>1&&A.includes('engenheiro'))add(7,pl(dr.length,'edifício','edifícios')+' em risco de queda','Falta um posto de engenheiros nesta zona.',one(dr),'engenheiro');
+  const fr=V.filter(b=>B[b.t].fr&&b.fr>55);if(fr.length>1)add(7,pl(fr.length,'edifício','edifícios')+' em risco de fogo',semServico(fr[0],'prefeitura'),one(fr),'prefeitura');
+  const dr=V.filter(b=>B[b.t].dr&&b.dr>60);if(dr.length>1&&A.includes('engenheiro'))add(7,pl(dr.length,'edifício','edifícios')+' em risco de queda',semServico(dr[0],'engenheiro'),one(dr),'engenheiro');
   const sc=semCasa();if(sc)add(7,pl(sc,'pessoa sem casa','pessoas sem casa'),'Constrói casas ligadas à estrada antes que deixem a cidade.',null,'casa');
   if(G.mood<45&&G.pop>60)add(G.mood<28?9:7,'O povo está descontente',G.tax>9?'Baixa os impostos.':G.wage<30?'Sobe os salários.':L.free>L.force*.14?'Cria empregos.':'Dá comida, cultura e festas.');
   if(G.money<0)add(9,'A cidade tem dívidas','Sobe impostos, vende bens ou fecha edifícios.'+(!G.emp&&G.r.favor>=30?' Roma pode emprestar: vê em Cidade.':''));else if(G.finL&&Object.values(G.finL).reduce((a,b)=>a+b,0)-(G.finL.build||0)<-60&&G.pop>120)add(6,'A cidade gasta mais do que recebe','Coloca cobradores em todas as ruas e abre o comércio.',null,A.includes('forum')?'forum':null);
