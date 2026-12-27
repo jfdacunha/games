@@ -1,4 +1,4 @@
-const VERSAO="de73ced191",IMAGENS="a3.cbbcac4c.json",JOGO="jogo.95269328.js",LISTA=[["a3.cbbcac4c.json",22642423],["musica-barcos.fa7cd0ea.mp3",1709325],["musica-cerco.8a60f699.mp3",1067949],["musica-legiao.d30de638.mp3",1478349],["musica-mercado.b4cb47f3.mp3",2039373],["musica-muralhas.9aa91744.mp3",1522413],["musica-noite.5b5e4dd1.mp3",1905453],["musica-oliveiras.6ac15e3e.mp3",1889901],["musica-tarde.b7e7ad6a.mp3",1741581],["musica-via.51f60937.mp3",1723149],["musica-vitoria.08f1509f.mp3",451917],["jogo.95269328.js",1291357],["icone-180.83f06a69.png",53335],["icone-192.0a1eaa8a.png",59296],["icone-512.23249fa0.png",336531],["manifest.2aa78d68.json",393]];
+const VERSAO="31cb80d060",IMAGENS="a3.c62dea2a.json",JOGO="jogo.242dab7b.js",LISTA=[["a3.c62dea2a.json",23568864],["musica-barcos.fa7cd0ea.mp3",1709325],["musica-cerco.8a60f699.mp3",1067949],["musica-legiao.d30de638.mp3",1478349],["musica-mercado.b4cb47f3.mp3",2039373],["musica-muralhas.9aa91744.mp3",1522413],["musica-noite.5b5e4dd1.mp3",1905453],["musica-oliveiras.6ac15e3e.mp3",1889901],["musica-tarde.b7e7ad6a.mp3",1741581],["musica-via.51f60937.mp3",1723149],["musica-vitoria.08f1509f.mp3",451917],["jogo.242dab7b.js",1331637],["icone-180.83f06a69.png",53335],["icone-192.0a1eaa8a.png",59296],["icone-512.23249fa0.png",336531],["manifest.2aa78d68.json",393]];
 // Arranque da versão web: instruções no iPhone, imagens com barra de progresso e cópia para jogar sem internet.
 (()=>{
 const $=s=>document.querySelector(s),corpo=$('#carcorpo'),CAIXA='roma-armata';
@@ -31,7 +31,8 @@ async function guarda(){if(quadro||!('serviceWorker'in navigator)||!self.isSecur
     for(const f of L){av.hidden=false;av.textContent=`A guardar para jogar sem internet: ${Math.floor(n/total*100)}%`;
       if(!await cx.match(f)){const r=await fetch(f);if(!r.ok)throw new Error(f+' '+r.status);await cx.put(f,r)}
       n+=(LISTA.find(q=>q[0]===f)||[0,0])[1]}
-    const p=await fetch('./',{cache:'no-store'}),t=await p.text();if(!p.ok||!t.includes(`data-versao="${VERSAO}"`))throw new Error('saiu outra versão');
+    // com ?v= o pedido passa pela cópia guardada da versão anterior e vai mesmo ao site
+    const p=await fetch('./?v='+VERSAO,{cache:'no-store'}),t=await p.text();if(!p.ok||!t.includes(`data-versao="${VERSAO}"`))throw new Error('saiu outra versão');
     await cx.put('./',new Response(t,{headers:{'Content-Type':'text/html; charset=utf-8'}}));
     const bons=new Set([...L,'./'].map(f=>new URL(f,location.href.split(/[?#]/)[0]).href));for(const k of await cx.keys())if(!bons.has(k.url))await cx.delete(k);
     av.textContent='Já podes jogar sem internet.';setTimeout(()=>av.hidden=true,6000)}
