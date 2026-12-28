@@ -1987,7 +1987,7 @@ function finish(cv,x,seed){x.setTransform(1,0,0,1,0,0);x.globalCompositeOperatio
 function makeSpr(s,h,fn,seed=1,sc=SS){const px=26,w=s*64+px*2,H=s*32+h+18,cv=document.createElement('canvas');cv.width=Math.ceil(w*sc);cv.height=Math.ceil(H*sc);const x=cv.getContext('2d'),ox=s*32+px,oy=h+6;
   const pc=c,pr=rn;c=x;rn=rng(seed);x.lineJoin='round';x.lineCap='round';x.setTransform(sc,0,0,sc,ox*sc,oy*sc);fn();finish(cv,x,seed);
   c=pc;rn=pr;return{img:cv,ox,oy,w,h:H}}
-const HGT={casa:78,templo:66,senado:86,balista:92,vigia:102,escorpiao:80,portao:66,caserna:52,teatro:44,armaria:60,escudos:60,forte:52,aqued:40,muralha:46,academia:50,estatua:52,doca:56};
+const HGT={casa:78,templo:66,senado:86,celeiro:52,prefeitura:66,engenheiro:56,barbeiro:40,escola:44,biblioteca:78,hospicio:42,hospital:70,forum:62,armazem:40,lagar:44,adega:44,serracao:42,balista:92,vigia:102,escorpiao:80,portao:66,caserna:52,teatro:44,armaria:60,escudos:60,forte:52,aqued:40,muralha:46,academia:50,estatua:52,doca:56};
 const bSpr=(t,v,o,dmg=0)=>spr3(t,v,o,dmg);
 
 // ===== Imagens em 3D: descodificadas só quando são precisas =====
@@ -2586,6 +2586,8 @@ const OFIC={
  q_trigo:[['ceifeiro',.55,1.85,1],['ceifeiro',1.85,2.1,0],['ceifeiro',2.25,.5,2]],olival:[['colhe',1.28,2.12,4],['colhe',1.83,1.3,6],['anda','mercado0',1.45,1.5,1.45,2.75]],vinha:[['vindima',.7,1.98,2],['vindima',2.2,1.28,6],['vindima',2.25,2.1,2],['anda','mercado1',1.45,1.35,1.45,2.7]],
  gado:[['anda','imi2',1.9,1.6,2.6,1.7]],armazem:[['anda','obreiro',.8,1.72,1.62,.95],['anda','imi2',1.5,1.75,1.1,1.0]],celeiro:[['anda','obreiro',.5,2.02,1.6,2.02]],
  doca:[['anda','obreiro',.75,2.2,2.1,1.9],['anda','imi0',1.2,2.45,2.3,2.4]],estaleiro:[['lenhador',.28,2.2,2],['ferreiro',2.3,1.2,1],['anda','imi2',1.3,2.86,2.6,2.86]],
+ barbeiro:[['fregues',.45,.74]],escola:[['fregues',1.8,1.28],['fregues',.66,1.62],['fregues',1.0,1.9]],biblioteca:[['anda','senador',.55,1.75,1.45,1.78]],forum:[['fregues',.42,1.58],['fregues',.44,1.9],['anda','senador',.9,1.3,1.6,1.75]],
+ hospicio:[['anda','imi2',.78,1.14,1.62,1.14]],hospital:[['anda','imi1',1.25,1.99,2.1,1.99],['anda','imi0',1.2,2.4,2.0,2.76]],
  senado:[['anda','senador',.95,2.52,1.85,2.56],['anda','senador',.5,2.62,1.35,2.72]],
  mercado:[['fregues',.9,2.03],['fregues',1.35,2.0],['fregues',1.9,1.75],['fregues',2.02,1.3]]};
 function oficio(b,x,y){const L=OFIC[b.t],z=cam.z;if(!L||z<.5)return;const e=eff(b);if(e<.12||!(b.w>0)||b.hp<B[b.t].hp*.3){if(!B[b.t].farm)for(const o of L)if(GESTO[o[0]])objeto(o,x,y);return}const n=fxAlto()?Math.max(1,Math.round(L.length*e)):1,t=G.t+b.id*1.7,F=[];
