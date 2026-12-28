@@ -1987,7 +1987,7 @@ function finish(cv,x,seed){x.setTransform(1,0,0,1,0,0);x.globalCompositeOperatio
 function makeSpr(s,h,fn,seed=1,sc=SS){const px=26,w=s*64+px*2,H=s*32+h+18,cv=document.createElement('canvas');cv.width=Math.ceil(w*sc);cv.height=Math.ceil(H*sc);const x=cv.getContext('2d'),ox=s*32+px,oy=h+6;
   const pc=c,pr=rn;c=x;rn=rng(seed);x.lineJoin='round';x.lineCap='round';x.setTransform(sc,0,0,sc,ox*sc,oy*sc);fn();finish(cv,x,seed);
   c=pc;rn=pr;return{img:cv,ox,oy,w,h:H}}
-const HGT={casa:78,templo:66,senado:86,celeiro:52,prefeitura:66,engenheiro:56,barbeiro:40,escola:44,biblioteca:78,hospicio:42,hospital:70,forum:62,armazem:40,lagar:44,adega:44,serracao:42,balista:92,vigia:102,escorpiao:80,portao:66,caserna:52,teatro:44,armaria:60,escudos:60,forte:52,aqued:40,muralha:46,academia:50,estatua:52,doca:56};
+const HGT={casa:78,templo:70,termas:58,mercado:46,mina:62,posto:56,gado:36,pesca:38,estaleiro:60,senado:86,celeiro:52,prefeitura:66,engenheiro:56,barbeiro:40,escola:44,biblioteca:78,hospicio:42,hospital:70,forum:62,armazem:40,lagar:44,adega:44,serracao:42,balista:92,vigia:102,escorpiao:80,portao:66,caserna:70,teatro:58,armaria:60,escudos:60,forte:52,aqued:40,muralha:46,academia:50,estatua:66,doca:56};
 const bSpr=(t,v,o,dmg=0)=>spr3(t,v,o,dmg);
 
 // ===== Imagens em 3D: descodificadas só quando são precisas =====
@@ -2175,7 +2175,8 @@ function render(dt){
     cx.globalAlpha=1;
     if(e.b&&!dim&&!e.b.burn){if(ESP[e.b.t])publico(e.b,e.x,e.y);else if(OFIC[e.b.t])oficio(e.b,e.x,e.y)}
     if(e.b){if(e.b.burn)flames(e.b,e.x,e.y,e.s);else rescaldo(e.b,e.x,e.y,e.s);if(!e.b.burn&&e.b.hp<B[e.b.t].hp*.45)smoke(e.x,e.y+e.b.s*16-24,.5,e.b.id);
-      if((e.b.t==='armaria'||e.b.t==='escudos')&&eff(e.b)>.2&&e.b.on)smoke(e.x-2+34,e.y-22,.28,e.b.id);}}
+      if((e.b.t==='armaria'||e.b.t==='escudos')&&eff(e.b)>.2&&e.b.on)smoke(e.x-2+34,e.y-22,.28,e.b.id);
+      else if(e.b.t==='termas'&&eff(e.b)>.2)smoke(e.x-18,e.y-16,.2,e.b.id);else if(e.b.t==='pesca'&&eff(e.b)>.2)smoke(e.x+2,e.y+24,.09,e.b.id);}}
   drawPo(z);drawFx(z);ceu(list,z);drawBars(list,z);
   if(UI.sel)drawSel(z);if(UI.ghost)drawGhost(z);
   // luz quente e margens
@@ -2361,7 +2362,8 @@ function ceu(list,z){
   const[r,g,b,n]=hora(),e=TOM[estacao()],ch=chove(),q=1-ch*.2,R1=r*e[0]/255*q,G1=g*e[1]/255*q,B1=b*e[2]/255*(1-ch*.12);T.noite=n;T.chuva=ch;
   if(R1<252||G1<252||B1<250){cx.globalCompositeOperation='multiply';cx.fillStyle=`rgb(${R1|0},${G1|0},${B1|0})`;cx.fillRect(0,0,VW,VH);
     // noite: tira o véu cinzento, com sombras fundas e um tom de luar
-    if(n>.04){cx.globalCompositeOperation='difference';cx.fillStyle=`rgb(${30*n|0},${23*n|0},${11*n|0})`;cx.fillRect(0,0,VW,VH)}cx.globalCompositeOperation='source-over'}
+    // (primeiro 'lighten' com a mesma cor: sem isso, os pontos mais escuros que ela viravam vermelho)
+    if(n>.04){cx.fillStyle=`rgb(${30*n|0},${23*n|0},${11*n|0})`;for(const o of['lighten','difference']){cx.globalCompositeOperation=o;cx.fillRect(0,0,VW,VH)}}cx.globalCompositeOperation='source-over'}
   // janelas acesas e clarão no chão
   if(n>.04){luzes(list,z,n);cx.globalCompositeOperation='lighter';const h=halo(),alto=fxAlto();
     for(const o of list){const k=o.b;if(!k)continue;if(k.burn){fogoNoite(k,o.x,o.y,o.s,n);continue}const d=B[k.t];if(k.t==='casa'?!(k.pop>0):d.wall&&k.t!=='portao'||d.w&&!(k.w>0))continue;
@@ -2580,10 +2582,11 @@ const CRON={};
 function gesto(k,t,h){const c=CRON[k]||(CRON[k]=(()=>{const D=GESTO[k],[,z]=SERIE[k];let s=0,p=0;D.forEach((d,i)=>{if(i<=z)s+=d;else p+=d});return{D,s,p,z}})()),nr=SERIE[k][2]+Math.floor(h*3)-1,pz=c.p?c.p+1.1+h*2.2:.35,V=c.s*nr+pz;let q=t*(.88+h*.24)+h*V,v=Math.floor(q/V);q-=v*V;let i,n=v*nr;
   if(q<c.s*nr){n+=Math.floor(q/c.s);q%=c.s;i=0;while(i<c.z&&q>=c.D[i])q-=c.D[i++]}else{q-=c.s*nr;i=c.z+1;if(i>=c.D.length)i=c.z;else while(i<c.D.length-1&&q>=c.D[i])q-=c.D[i++]}return[i,q,n]}
 const OFIC={
- mina:[['mineiro',1.58,1.26,6],['pazeiro',1.3,1.52,2]],serracao:[['serrador',.34,1.5,0],['lenhador',1.22,1.5,1]],
+ mina:[['mineiro',.3,1.42,6],['pazeiro',1.2,1.74,0]],serracao:[['serrador',.34,1.5,0],['lenhador',1.22,1.5,1]],
  armaria:[['ferreiro',1.02,1.58,0]],escudos:[['ferreiro',.62,1.5,1]],
  lagar:[['anda','obreiro1',.72,1.72,1.5,1.86]],adega:[['pisador',1.55,1.42,1]],
  q_trigo:[['ceifeiro',.55,1.85,1],['ceifeiro',1.85,2.1,0],['ceifeiro',2.25,.5,2]],olival:[['colhe',1.28,2.12,4],['colhe',1.83,1.3,6],['anda','mercado0',1.45,1.5,1.45,2.75]],vinha:[['vindima',.7,1.98,2],['vindima',2.2,1.28,6],['vindima',2.25,2.1,2],['anda','mercado1',1.45,1.35,1.45,2.7]],
+ posto:[['fregues',.98,1.98],['fregues',1.98,1.5]],pesca:[['anda','imi1',.95,1.98,1.8,1.98]],templo:[['anda','senador',2.04,.5,2.04,1.6]],caserna:[['anda','hastati',1.72,1.86,2.36,1.86]],academia:[['anda','hastati',1.15,1.72,2.2,1.72]],
  gado:[['anda','imi2',1.9,1.6,2.6,1.7]],armazem:[['anda','obreiro',.8,1.72,1.62,.95],['anda','imi2',1.5,1.75,1.1,1.0]],celeiro:[['anda','obreiro',.5,2.02,1.6,2.02]],
  doca:[['anda','obreiro',.75,2.2,2.1,1.9],['anda','imi0',1.2,2.45,2.3,2.4]],estaleiro:[['lenhador',.28,2.2,2],['ferreiro',2.3,1.2,1],['anda','imi2',1.3,2.86,2.6,2.86]],
  barbeiro:[['fregues',.45,.74]],escola:[['fregues',1.8,1.28],['fregues',.66,1.62],['fregues',1.0,1.9]],biblioteca:[['anda','senador',.55,1.75,1.45,1.78]],forum:[['fregues',.42,1.58],['fregues',.44,1.9],['anda','senador',.9,1.3,1.6,1.75]],
