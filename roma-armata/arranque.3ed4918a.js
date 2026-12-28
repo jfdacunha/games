@@ -1,4 +1,4 @@
-const VERSAO="8310582a56",IMAGENS="a3.5cff5fb1.json",JOGO="jogo.0bc1a7a2.js",LISTA=[["a3.5cff5fb1.json",25930344],["musica-barcos.fa7cd0ea.mp3",1709325],["musica-cerco.8a60f699.mp3",1067949],["musica-legiao.d30de638.mp3",1478349],["musica-mercado.b4cb47f3.mp3",2039373],["musica-muralhas.9aa91744.mp3",1522413],["musica-noite.5b5e4dd1.mp3",1905453],["musica-oliveiras.6ac15e3e.mp3",1889901],["musica-tarde.b7e7ad6a.mp3",1741581],["musica-via.51f60937.mp3",1723149],["musica-vitoria.08f1509f.mp3",451917],["jogo.0bc1a7a2.js",1534690],["icone-180.83f06a69.png",53335],["icone-192.0a1eaa8a.png",59296],["icone-512.23249fa0.png",336531],["manifest.2aa78d68.json",393]];
+const VERSAO="18be0a6c51",IMAGENS="a3.3a55bf67.json",FIGURAS="figuras.29fb9e0e.bin",JOGO="jogo.9ebdd2da.js",LISTA=[["a3.3a55bf67.json",6907532],["figuras.29fb9e0e.bin",39764566],["musica-barcos.fa7cd0ea.mp3",1709325],["musica-cerco.8a60f699.mp3",1067949],["musica-legiao.d30de638.mp3",1478349],["musica-mercado.b4cb47f3.mp3",2039373],["musica-muralhas.9aa91744.mp3",1522413],["musica-noite.5b5e4dd1.mp3",1905453],["musica-oliveiras.6ac15e3e.mp3",1889901],["musica-tarde.b7e7ad6a.mp3",1741581],["musica-via.51f60937.mp3",1723149],["musica-vitoria.08f1509f.mp3",451917],["jogo.9ebdd2da.js",1541990],["icone-180.83f06a69.png",53335],["icone-192.0a1eaa8a.png",59296],["icone-512.23249fa0.png",336531],["manifest.2aa78d68.json",393]];
 // Arranque da versão web: instruções no iPhone, imagens com barra de progresso e cópia para jogar sem internet.
 (()=>{
 const $=s=>document.querySelector(s),corpo=$('#carcorpo'),CAIXA='roma-armata';
@@ -16,13 +16,16 @@ let quadro=false;try{quadro=self!==top}catch(e){quadro=true}
 document.addEventListener('gesturestart',e=>e.preventDefault());
 const abreCaixa=async()=>{try{return self.caches?await caches.open(CAIXA):null}catch(e){return null}};
 
-async function imagens(barra){const cx=await abreCaixa();let r=cx&&await cx.match(IMAGENS);if(r)return r.text();
-  r=await fetch(IMAGENS);if(!r.ok)throw new Error('HTTP '+r.status);
-  const total=LISTA.find(q=>q[0]===IMAGENS)[1],partes=[];let n=0;
-  if(r.body&&r.body.getReader){const l=r.body.getReader();for(;;){const{done,value}=await l.read();if(done)break;partes.push(value);n+=value.length;barra(Math.min(1,n/total))}}else partes.push(await r.blob());
-  const b=new Blob(partes,{type:'application/json'});if(b.size!==total)throw new Error('descarga incompleta');
-  if(cx)try{await cx.put(IMAGENS,new Response(b,{headers:{'Content-Type':'application/json','Content-Length':String(b.size)}}))}catch(e){}
-  return b.text()}
+const peso=f=>LISTA.find(q=>q[0]===f)[1];
+// a descarga vai direta para a cópia guardada, bocado a bocado: juntá-la primeiro na memória quase dobrava o pico
+async function busca(f,tipo,passo){const cx=await abreCaixa(),n=peso(f);let r=cx&&await cx.match(f),b=r&&await r.blob();if(b&&b.size===n){passo(n);return b}
+  const pede=async()=>{r=await fetch(f);if(!r.ok)throw new Error('HTTP '+r.status);return r};let feito=0;
+  if(cx)try{await pede();const l=r.body.getReader();
+    await cx.put(f,new Response(new ReadableStream({async pull(c){const{done,value}=await l.read();if(done)return c.close();feito+=value.length;passo(value.length);c.enqueue(value)}}),{headers:{'Content-Type':tipo}}));
+    b=await(await cx.match(f)).blob();if(b.size===n)return b;await cx.delete(f)}catch(e){console.warn(e)}
+  passo(-feito);b=await(await pede()).blob();if(b.size!==n)throw new Error('descarga incompleta');passo(n);return b}
+async function imagens(barra){const total=peso(IMAGENS)+peso(FIGURAS);let n=0;const passo=q=>barra(Math.min(1,(n+=q)/total));
+  const a=await busca(IMAGENS,'application/json',passo);window.__FIG=await busca(FIGURAS,'application/octet-stream',passo);return a.text()}
 
 async function abre(){corpo.innerHTML=`<p>${L('A abrir o jogo…','Opening the game…')}</p><div class="barra"><i></i></div>`;const i=corpo.querySelector('i');
   try{window.__A3=await imagens(v=>i.style.width=Math.round(v*100)+'%');i.style.width='100%';

@@ -93,7 +93,7 @@ const B=LGV(()=>({
  portao:{n:(ING?'Gate':'Portão'),s:1,c:90,w:0,hp:420,d:0,wall:1,t:(ING?'Lets your people through. Closes to the enemy.':'Deixa passar os teus. Fecha para o inimigo.')},
  vigia:{n:(ING?'Watchtower':'Torre de vigia'),s:1,c:110,w:2,hp:380,d:0,wall:1,rng:5,dmg:8,cd:1.1,am:1,t:(ING?'Spots invasions earlier. Short-range archers.':'Avista mais cedo as invasões. Arqueiros de curto alcance.')},
  escorpiao:{n:(ING?'Scorpion':'Escorpião'),s:1,c:170,w:3,hp:420,d:-1,wall:1,rng:7,dmg:24,cd:1.7,am:1,t:(ING?'Fast, accurate shots. Needs operators and ammunition.':'Tiro rápido e certeiro. Precisa de operadores e munição.')},
- ponte:{n:(ING?'Bridge':'Ponte'),s:1,c:35,w:0,hp:240,d:0,line:1,t:(ING?'Takes the road over water. Drag from one bank to the other. Pirates and fire can destroy it.':'Leva a estrada por cima da água. Arrasta de uma margem à outra. Piratas e fogo podem destruí-la.')},
+ ponte:{n:(ING?'Bridge':'Ponte'),s:1,c:35,w:0,hp:240,d:0,line:1,t:(ING?'Takes the road over water. Drag from one bank to the other. Boats pass under the arches. Pirates and fire can destroy it.':'Leva a estrada por cima da água. Arrasta de uma margem à outra. Os barcos passam por baixo dos arcos. Piratas e fogo podem destruí-la.')},
  balista:{n:(ING?'Ballista tower':'Torre de balista'),s:1,c:240,w:5,hp:480,d:-1,wall:1,rng:9,dmg:58,cd:3.2,am:2,splash:.9,t:(ING?'Long range and heavy damage. Good against siege engines.':'Grande alcance e muito dano. Boa contra máquinas de cerco.')}
 }));
 // lotação: com 'min' pessoas o edifício funciona em pleno; acima disso dá emprego e, nas oficinas e quintas, rende um pouco mais
@@ -327,7 +327,7 @@ function place(t,x,y,free){
   T.dirty=1;
   if(t==='estrada'||t==='viamil'){G.road[i0]=t==='viamil'?2:1;G.tree[i0]=0;delete G.ruins[i0];touch(x,y);return true}
   const d=B[t],s=d.s,old=G.b[G.bid[i0]];if(old)delete G.b[old.id];
-  if((t==='portao'||t==='ponte')&&!G.road[i0])G.road[i0]=1;
+  if(t==='ponte')T.nfc=null;if((t==='portao'||t==='ponte')&&!G.road[i0])G.road[i0]=1;
   const b={id:G.nid++,t,x,y,s,hp:d.hp,w:0,fr:0,dr:0,burn:0,cd:R()*4};
   if(t==='casa')Object.assign(b,{lv:0,pop:0,food:0,sv:{},ev:0,inc:0,v:ri(0,2)});
   if(d.out)Object.assign(b,{prog:0,o:0});if(d.inp||d.cap||t==='mercado')b.st={};if(d.am)Object.assign(b,{ammo:20,prio:0});
@@ -342,7 +342,7 @@ function removeB(b,ruin){
   if(!G.b[b.id])return;delete G.b[b.id];if(b.t==='casa'&&b.pop>0)desaloja(b,ruin?Math.ceil(b.pop*.6):b.pop);T.dirty=1;if(T.ini&&T.ini.length)T.eft=0;
   for(let j=0;j<b.s;j++)for(let i=0;i<b.s;i++){const k=I(b.x+i,b.y+j);G.bid[k]=0;if(b.t==='ponte')G.road[k]=0;else if(b.t!=='bloqueio'&&(ruin&&!G.road[k]||ruin&&b.t==='portao'))G.rub[k]=1+ri(0,2)}
   if(ruin&&b.t!=='bloqueio')G.ruins[I(b.x,b.y)]=b.t;
-  if(b.t==='ponte'){T.rk=null;for(const u of G.u)if(!u.dead&&Math.floor(u.x)===b.x&&Math.floor(u.y)===b.y&&u.k!=='nau'&&u.k!=='pir'&&u.k!=='navio'&&u.k!=='barco'){u.dead=1;T.fx.push({k:'agua',x:u.x,y:u.y,z:0,t:0,T:.9})}}
+  if(b.t==='ponte'){T.rk=null;T.nfc=null;for(const u of G.u)if(!u.dead&&Math.floor(u.x)===b.x&&Math.floor(u.y)===b.y&&u.k!=='nau'&&u.k!=='pir'&&u.k!=='navio'&&u.k!=='barco'){u.dead=1;T.fx.push({k:'agua',x:u.x,y:u.y,z:0,t:0,T:.9})}}
   if(b.t==='estaleiro')for(const u of G.u)if(u.k==='nau'&&u.home===b.id)u.home=0;
   if(b.leg&&G.legs[b.leg]){const l=G.legs[b.leg];if(ruin){l.fort=0;l.mode='ordem'}else{for(const u of G.u)if(u.leg===l.id)u.dead=1;delete G.legs[l.id]}}
   touch(b.x,b.y,b.s)}
@@ -788,8 +788,8 @@ function war(){
     if(p.kind==='pedra'){T.fx.push({k:'po',x:p.x1,y:p.y1,z:4,t:0,T:1.1,s:.7});snd('ram')}
     if(p.so)continue;
     const crava=marcaPj(p);
-    if(p.b){const b=G.b[p.b];if(p.kind==='pedra')for(const u of p.rom?T.ini:T.sol)if(!u.dead&&Math.hypot(u.x-p.x1,u.y-p.y1)<.8)hurt(u,p.dmg*.5,1);if(b){b.hp-=p.dmg*(G.bat&&G.bat.hq===b.id?.35:1);if(!STONE[b.t]&&R()<(p.kind==='fogo'?.06:.02))ignite(b);if(b.hp<=0)fall(b)}continue}
-    const L=p.sea?(p.rom?T.pir:T.nau):p.rom?T.ini:T.sol;if(p.sp){for(const u of L)if(!u.dead&&Math.hypot(u.x-p.x1,u.y-p.y1)<p.sp)hurt(u,p.dmg*(u.id===p.tg?1:.45),1)}else{const u=T.units[p.tg]||L.find(q=>q.id===p.tg);if(u&&!u.dead&&Math.hypot(u.x-p.x1,u.y-p.y1)<(p.sea?2:1)){if(p.sea)feraTrip(u,p.kind);hurt(u,p.dmg,1)}else crava()}}}
+    if(p.b){const b=G.b[p.b];if(p.kind==='pedra')for(const u of p.rom?T.ini:T.sol)if(!u.dead&&Math.hypot(u.x-p.x1,u.y-p.y1)<.8)hurt(u,p.dmg*.5,1,deP(p));if(b){b.hp-=p.dmg*(G.bat&&G.bat.hq===b.id?.35:1);if(!STONE[b.t]&&R()<(p.kind==='fogo'?.06:.02))ignite(b);if(b.hp<=0)fall(b)}continue}
+    const L=p.sea?(p.rom?T.pir:T.nau):p.rom?T.ini:T.sol;if(p.sp){for(const u of L)if(!u.dead&&Math.hypot(u.x-p.x1,u.y-p.y1)<p.sp)hurt(u,p.dmg*(u.id===p.tg?1:.45),1,p.kind==='pedra'?Math.atan2(p.y1-u.y,p.x1-u.x):deP(p))}else{const u=T.units[p.tg]||L.find(q=>q.id===p.tg);if(u&&!u.dead&&Math.hypot(u.x-p.x1,u.y-p.y1)<(p.sea?2:1)){if(p.sea)feraTrip(u,p.kind);hurt(u,p.dmg,1,deP(p))}else crava()}}}
   if(T.proj.length)T.proj=T.proj.filter(p=>!p.done);
   for(const f of T.fx)f.t+=DT;if(T.n%10===0&&T.fx.length){T.fx=T.fx.filter(f=>f.t<f.T);let n=0;for(let i=T.fx.length-1;i>=0;i--){const f=T.fx[i];if(f.k==='morto'&&++n>70&&f.T-f.t>2.5)f.T=f.t+2.5}n=0;for(let i=T.fx.length-1;i>=0;i--){const f=T.fx[i];if(f.k==='cravada'&&++n>60&&f.T-f.t>1)f.T=f.t+1}}
   if(T.n%10===0)legions(.5)}
@@ -797,9 +797,11 @@ function war(){
 function marcaPj(p){const ob=p.b?G.b[p.b]:null,al=p.b?null:T.units[p.tg],mq=al&&(UN[al.typ]&&UN[al.typ].maq||EN[al.typ]&&EN[al.typ].maq||p.sea);if(p.kind==='pedra'||ob||mq)T.fx.push({k:'lascas',x:p.x1,y:p.y1,z:ob?22:12,t:0,T:.7,n:p.kind==='pedra'?11:5,m:ob?STONE[ob.t]?1:0:mq?0:1});
   return()=>{const x=Math.floor(p.x1),y=Math.floor(p.y1);if(p.kind==='pedra'||p.kind==='fogo'||!inb(x,y))return;const i=I(x,y);if(G.ter[i]===WATER){T.fx.push({k:'agua',x:p.x1,y:p.y1,z:0,t:0,T:.6});return}if(G.bid[i])return;const dx=p.x1-p.x0,dy=p.y1-p.y0;T.fx.push({k:'cravada',x:p.x1,y:p.y1,z:0,t:0,T:12,d:p.kind==='dardo'?1:0,a:Math.atan2((dx+dy)*16+p.arc*1.9+Math.max(0,p.z0-12),(dx-dy)*32)})}}
 function shoot(x,y,z,u,dmg,kind,sp,rom){const d=Math.hypot(u.x-x,u.y-y),TT=kind==='pedra'?d/6.5+.35:d/(kind==='dardo'?13:9)+.05,av=NAVIO(u)?adianta(u,TT):[0,0];T.proj.push({x0:x,y0:y,z0:z,x1:u.x+av[0],y1:u.y+av[1],t:0,T:TT,dmg,tg:u.id,kind,sp,rom,sea:u.k==='nau'||u.k==='pir'?1:0,arc:kind==='pedra'?34+d*10:kind==='dardo'?6+d*2:10+d*5});snd(kind==='seta'?'arrow':'bolt')}
-function hurt(u,d,ranged){if(u.k==='nau'||u.k==='pir')return feraNau(u,d);if(u.k==='guarda')return feraG(u,d);
+// lado de onde vem o golpe, para a queda
+const deP=p=>Math.atan2(p.y0-p.y1,p.x0-p.x1);
+function hurt(u,d,ranged,de){if(u.k==='nau'||u.k==='pir')return feraNau(u,d);if(u.k==='guarda')return feraG(u,d,de);
   const S=u.k==='sol',U=S?UN[u.typ]:EN[u.typ];let df=U.def;if(S){d*=dif().e;const l=G.legs[u.leg];if(l){df+=l.xp*2;if(l.form==='testudo')d*=ranged?.35:.85}if(u.wall)d*=.6;if(G.bat&&G.bat.vet)d*=G.bat.vet}else if(G.bat&&G.bat.vet)d/=G.bat.vet;else if(G.bat&&(G.bat.tipo==='campo'||T.ass))d*=u.wall?.5:.7;
-  d=Math.max(1,d*(.8+R()*.4)-df);u.hp-=d;u.hit=G.t;if(u.hp<=0&&!u.dead){u.dead=1;if(G.bat)batMorto(u);if(!S&&typeof conqMata==='function')conqMata(u);T.fx.push({k:'morto',x:u.x,y:u.y,z:u.wall?31:0,t:0,T:U.maq?16:11,s:S,typ:u.typ,id:u.id,v:typeof VSM==='undefined'?null:VSM.get(u)});if(U.maq){T.fx.push({k:'po',x:u.x,y:u.y,z:6,t:0,T:1.4,s:1.3});snd('crash')}
+  d=Math.max(1,d*(.8+R()*.4)-df);u.hp-=d;u.hit=G.t;if(u.hp<=0&&!u.dead){u.dead=1;if(G.bat)batMorto(u);if(!S&&typeof conqMata==='function')conqMata(u);T.fx.push({k:'morto',x:u.x,y:u.y,z:u.wall?31:0,t:0,T:U.maq?16:11,s:S,typ:u.typ,id:u.id,de,v:typeof VSM==='undefined'?null:VSM.get(u)});if(U.maq){T.fx.push({k:'po',x:u.x,y:u.y,z:6,t:0,T:1.4,s:1.3});snd('crash')}
     if(S){G.stats.lost++;const l=G.legs[u.leg];if(l){l.moral=Math.max(0,l.moral-2.6);l.lost=(l.lost||0)+1}}else{G.stats.kill++;const w=G.waves[u.wave];if(w)w.k=(w.k||0)+1;for(const k in G.legs){const l=G.legs[k];if(l.mode!=='forte'&&Math.hypot(l.ox-u.x,l.oy-u.y)<7){l.moral=Math.min(100,l.moral+.9);l.xp=Math.min(3,l.xp+.012)}}}}}
 function fxDust(b){T.fx.push({k:'po',x:b.x+b.s/2,y:b.y+b.s/2,z:6,t:0,T:1.6,s:b.s});snd('crash')}
 function fall(b){if(!G.b[b.id])return;fxDust(b);if(T.ass)caiuAss(b);if(G.bat&&B[b.t].rng)G.bat.tp=1;if(B[b.t].wall)msg((b.t==='muralha'?(ING?'Breach in the wall':'Brecha na muralha'):B[b.t].n+(ING?' collapsed':' caiu'))+'!',T.ass?'bom':'alerta',b);else msg((ING?'Destroyed: ':'Destruído: ')+B[b.t].n+'.','alerta',b);if(b.t==='casa')G.r.favor=Math.max(0,G.r.favor-.4);removeB(b,true);if(T.dirty)recalc()}
@@ -836,7 +838,7 @@ function updIni(u){
   const t=u.tg&&live(u.tg);
   if(t){const d=Math.hypot(t.x-u.x,t.y-u.y);
     if(E.rng&&d<E.rng+.3+(T.ass&&u.wall?1:0)&&(d>1||1)){face(u,t);u.act=1;if(u.cd<=0){u.cd=1.7;u.ht=G.t;shoot(u.x,u.y,u.wall?46:16,t,NAVIO(t)?danoCasco(E.atk,'seta'):E.atk*(t.wall?.9:1),'seta',0,0)}return}
-    if(d<(E.gr?1:.75)){face(u,t);u.act=1;if(u.cd<=0){u.cd=E.gr?1.7:1;u.ht=G.t;hurt(t,(E.atk+(E.fura?fichaG(t).def*.8:0))*(E.lanca&&fichaG(t).cav?1.6:1)*flank(u,t)*((u.run||0)>1.6&&E.cav?1.9:1));if(E.gr)for(const o of T.sol)if(o!==t&&!o.dead&&Math.hypot(o.x-t.x,o.y-t.y)<.7)hurt(o,E.atk*.5);u.run=0;snd('hit')}return}
+    if(d<(E.gr?1:.75)){face(u,t);u.act=1;if(u.cd<=0){u.cd=E.gr?1.7:1;u.ht=G.t;hurt(t,(E.atk+(E.fura?fichaG(t).def*.8:0))*(E.lanca&&fichaG(t).cav?1.6:1)*flank(u,t)*((u.run||0)>1.6&&E.cav?1.9:1),0,Math.atan2(u.y-t.y,u.x-t.x));if(E.gr)for(const o of T.sol)if(o!==t&&!o.dead&&Math.hypot(o.x-t.x,o.y-t.y)<.7)hurt(o,E.atk*.5,0,Math.atan2(u.y-o.y,u.x-o.x));u.run=0;snd('hit')}return}
     if(d<3.4){u.run=(u.run||0)+E.sp*DT;walk(u,t.x,t.y,E.sp*1.12,costE);return}u.tg=0}
   if(T.ass)return defende(u,E);
   const F=u.typ==='torre'?T.tf:E.maq?T.rf:T.ef,c=E.maq?costR:costE;if(!F)return;
@@ -914,7 +916,7 @@ function updSol(u){
   const t=u.tg&&live(u.tg);
   if(t){u.inF=0;const d=Math.hypot(t.x-u.x,t.y-u.y);
     if(U.rng||u.wall&&d>.9){if(d<(U.rng||2.6)+2){face(u,t);u.act=1;if(u.cd<=0){u.cd=U.cd||(U.rng?1.5:2);u.ht=G.t;shoot(u.x,u.y,u.wall?46:U.maq?26:16,t,(U.rng?U.atk:U.atk*.8)*mo*(NAVIO(t)?CASCO[U.tiro||'seta']:1),U.tiro||'seta',U.splash||0,1)}return}}
-    else if(d<(EN[t.typ].gr?1.05:.78)){face(u,t);u.act=1;if(u.cd<=0){u.cd=1;u.ht=G.t;let k=flank(u,t)*mo*(l.form==='linha'?1.15:.9);if((u.run||0)>1.6){k*=U.cav?2.6:1.6;T.fx.push({k:'faisca',x:t.x,y:t.y,z:12,t:0,T:.4})}if(U.cav&&maqE(t))k*=2;hurt(t,U.atk*k);snd('hit')}u.run=0;return}
+    else if(d<(EN[t.typ].gr?1.05:.78)){face(u,t);u.act=1;if(u.cd<=0){u.cd=1;u.ht=G.t;let k=flank(u,t)*mo*(l.form==='linha'?1.15:.9);if((u.run||0)>1.6){k*=U.cav?2.6:1.6;T.fx.push({k:'faisca',x:t.x,y:t.y,z:12,t:0,T:.4})}if(U.cav&&maqE(t))k*=2;hurt(t,U.atk*k,0,Math.atan2(u.y-t.y,u.x-t.x));snd('hit')}u.run=0;return}
     else{u.run=(u.run||0)+sp*DT;walk(u,t.x,t.y,sp*1.15,cst);push(u,T.sol,cst);return}}
   if(l.tb&&bateEdif(u,l,U,sp,mo,cst))return;
   const s=l.slots[u.sl]||[l.ox,l.oy],dx=s[0]-u.x,dy=s[1]-u.y,d=Math.hypot(dx,dy);
@@ -939,7 +941,7 @@ function campaignEnd(l){if(l.away.volta)return voltaLeg(l);const n=l.away.n;l.aw
 
 // ===== Mar: pesca, estaleiros, frota e batalhas navais =====
 // custo de navegar: perto da praia é mais caro, para os navios preferirem água funda
-const costM=i=>{if(G.ter[i]!==WATER)return Infinity;const N=G.N;if(!T.fun){T.fun=new Uint8Array(N*N);for(let k=0;k<N*N;k++)if(G.ter[k]===WATER){const x=k%N,y=k/N|0;let n=0;for(const[a,b]of D8)if(inb(x+a,y+b)&&G.ter[I(x+a,y+b)]!==WATER)n=1;T.fun[k]=n?0:1}}return T.fun[i]?1:1.9};
+const costM=i=>{if(G.ter[i]!==WATER)return Infinity;const N=G.N;if(!T.fun){T.fun=new Uint8Array(N*N);for(let k=0;k<N*N;k++)if(G.ter[k]===WATER){const x=k%N,y=k/N|0;let n=0;for(const[a,b]of D8)if(inb(x+a,y+b)&&G.ter[I(x+a,y+b)]!==WATER)n=1;T.fun[k]=n?0:1}}const b=G.b[G.bid[i]];if(b&&b.t==='ponte'){const[p,q]=nivPonte(b.x,b.y,eixoPonte(b));return[13,9,6.4,5.4,5.2,5.1,5.1][p+q]}return T.fun[i]?1:1.9};
 const agua=(x,y)=>inb(Math.floor(x),Math.floor(y))&&G.ter[I(Math.floor(x),Math.floor(y))]===WATER;
 // ponto de entrada no mar, a norte (0) ou a sul (1), sempre ligado à costa da cidade
 function marEntra(s){if(G.tr){const q=T.em=T.em||[];return(q[s]=q[s]||entraMar(s)).slice()}const N=G.N;let best=null,bd=1e9;const c=N>>1,e=LV().esp;for(let k=0;k<N;k++)for(const[x,y]of[[k,s?N-1:0],[e?N-1:0,s?N-1-(k>>1):k>>1]]){if(G.ter[I(x,y)]!==WATER)continue;const d=Math.abs(x-(e?N-1-c*.35:c*.35));if(d<bd){bd=d;best=[x+.5,y+.5]}}return best||[.5,s?N-.5:.5]}
@@ -1379,12 +1381,12 @@ function updG(u){T.units[u.id]=u;u.cd-=DT;u.act=0;const b=G.b[u.from];if(!b){u.d
   if(!u.vol&&u.al){const l=live(u.al);if(!l)u.al=0;else{const d=Math.hypot(l.x-u.x,l.y-u.y);if(d<.6){prende(l);u.al=0;u.vol=1;return}
       if(d<1.6)walk(u,l.x,l.y,1.75,costAlly);else if(!andaG(u,campoG('l'+l.id,[[cel(l),0]]),1.75))u.vol=1;return}}
   if(!u.vol){if((u.id+T.n)%6===0){const t=nearest(u,T.ini,GD.raio,o=>!(o.del>0)&&!o.wall);u.tg=t?t.id:0}
-    const t=u.tg&&live(u.tg);if(t){const d=Math.hypot(t.x-u.x,t.y-u.y);if(d<((EN[t.typ]||{}).gr?1.05:.78)){face(u,t);u.act=1;if(u.cd<=0){u.cd=1.05;u.ht=G.t;hurt(t,GD.atk*flank(u,t));snd('hit')}return}
+    const t=u.tg&&live(u.tg);if(t){const d=Math.hypot(t.x-u.x,t.y-u.y);if(d<((EN[t.typ]||{}).gr?1.05:.78)){face(u,t);u.act=1;if(u.cd<=0){u.cd=1.05;u.ht=G.t;hurt(t,GD.atk*flank(u,t),0,Math.atan2(u.y-t.y,u.x-t.x));snd('hit')}return}
       push(u,T.gd,costAlly);if(d<2.4){walk(u,t.x,t.y,GD.sp,costAlly);return}}
     const V=inimG();if(V.length){const f=campoG('i',V.map(q=>[cel(q),0]));if(f[cel(u)]<18&&andaG(u,f,GD.sp))return}u.vol=1}
   // de volta à prefeitura
   const a=b.rd>=0?b.rd:I(b.x,b.y);if(Math.hypot(a%G.N+.5-u.x,(a/G.N|0)+.5-u.y)<.5||!andaG(u,campoG('p'+b.id,[[a,0]]),GD.sp))u.dead=1}
-function feraG(u,d){d=Math.max(1,d*dif().e*(.8+R()*.4)-GD.def);u.hp-=d;u.hit=G.t;if(u.hp>0||u.dead)return;u.dead=1;T.fx.push({k:'morto',x:u.x,y:u.y,z:0,t:0,T:11,s:1,typ:'guarda',id:u.id,v:typeof VSM==='undefined'?null:VSM.get(u)});
+function feraG(u,d,de){d=Math.max(1,d*dif().e*(.8+R()*.4)-GD.def);u.hp-=d;u.hit=G.t;if(u.hp>0||u.dead)return;u.dead=1;T.fx.push({k:'morto',x:u.x,y:u.y,z:0,t:0,T:11,s:1,typ:'guarda',id:u.id,de,v:typeof VSM==='undefined'?null:VSM.get(u)});
   const b=G.b[u.from];if(b)b.gt=G.t+40;G.stats.pref=(G.stats.pref||0)+1;const c=(T.by.casa||[]).filter(q=>q.pop>1);if(c.length)pick(c).pop--;msg((ING?'A prefect died in combat.':'Um prefeito morreu em combate.'),'alerta',{x:u.x,y:u.y,s:0})}
 // ----- ladrões: escolhem primeiro as ruas por onde nenhum prefeito passa -----
 const semPref=b=>b.pf===undefined||G.t-b.pf>SVT*1.4;
@@ -1597,18 +1599,25 @@ const vemComo=u=>{const h=hash(u.id,21);return u.n<3?'imi':h<.45?'mudanca':h<.9?
 
 // ===== Governar um navio: ganha velocidade, curva e trava aos poucos, e nunca passa por cima de outro casco =====
 // [comprimento em quadrados, meia largura com remos, curva em rad/s, aceleração]
-const CASC={liburna:[2,.4,1.5,1.1],trirreme:[2.5,.46,1.15,.8],pirata:[1.7,.38,1.6,1.2],birreme:[2.2,.44,1.15,.8],transporte:[1.95,.46,.95,.65],navio:[1.9,.34,1.1,.75],barco:[1.42,.26,1.6,.9]};
+const CASC={liburna:[2,.4,1.5,1.1],trirreme:[2.5,.46,1.15,.8],pirata:[1.7,.38,1.6,1.2],birreme:[2.2,.44,1.15,.8],transporte:[1.95,.46,.95,.65],navio:[1.9,.34,.9,.75],barco:[1.42,.26,1.25,.9]};
 // lugar de cada homem a bordo: [figura, ao comprimento, ao lado, altura], em quadrados. Sai de lugares() em tools3d/figuras.mjs
 const TRIP={navio:[['timao',-.864,0,.244],['cabo',-.171,0,.192],['anda',.228,.014,.196]],barco:[['timao',-.497,0,.136],['rede',-.114,.106,.12]],barco1:[['timao',-.481,0,.139],['rede',-.26,.09,.122],['rede',0,.094,.12]],liburna:[['timao',-.91,0,.205],['cabo',-.18,0,.144],['arco',.24,.053,.149],['arco',.44,-.046,.162],['inf',.64,.031,.191],['inf',.72,-.027,.208],['inf',-.36,.018,.146]],trirreme:[['timao',-1.137,0,.274],['arco',.45,0,.48],['cabo',-.2,0,.208],['arco',.2,.102,.21],['arco',.2,-.102,.21],['inf',.8,.054,.258],['inf',.85,-.05,.267],['inf',-.45,.091,.21],['inf',-.45,-.091,.21],['anda',.675,0,.24]],pirata:[['timao',-.629,0,.173],['arco',.221,.052,.143],['arco',.374,-.046,.158],['inf',.544,.037,.193],['inf',.612,-.027,.213],['inf',-.34,.036,.14]],birreme:[['timao',-1.001,0,.246],['arco',.22,.086,.18],['arco',.396,-.079,.189],['arco',-.308,.022,.177],['inf',.66,.054,.221],['inf',.748,-.048,.238],['inf',-.44,-.086,.18]],transporte:[['timao',-.78,0,.191],['inf',-.468,-.177,.165],['inf',-.468,0,.165],['inf',-.468,.177,.165],['inf',-.215,-.192,.16],['inf',-.215,0,.16],['inf',-.215,.192,.16],['inf',.195,-.182,.162],['inf',.195,0,.162],['inf',.195,.182,.162],['inf',.468,-.152,.178],['inf',.468,0,.178],['inf',.468,.152,.178]]};
 const casco=u=>CASC[u.typ]||CASC[u.k]||CASC.navio;
 const dang=(a,b)=>{let d=(a-b)%6.283185307;return d>Math.PI?d-6.283185307:d<-Math.PI?d+6.283185307:d};
-const aguaLivre=(x,y,X,Y)=>{const n=Math.ceil(Math.hypot(X-x,Y-y)/.3);for(let i=1;i<=n;i++)if(!agua(x+(X-x)*i/n,y+(Y-y)*i/n))return false;return true};
+// eixo de uma ponte: ao longo de x ou de y
+function eixoPonte(b){if(b.ax)return b.ax;const q=(x,y)=>{const e=bAt(x,y);return e&&e.t==='ponte'},t=(x,y)=>inb(x,y)&&G.ter[I(x,y)]!==WATER;return b.ax=q(b.x-1,b.y)||q(b.x+1,b.y)?'x':q(b.x,b.y-1)||q(b.x,b.y+1)?'y':t(b.x-1,b.y)||t(b.x+1,b.y)?'x':'y'}
+// altura das duas pontas de cada quadrado: sobe 1, 2, 3 a partir da margem. Uma ponta solta na água fica alta, como ponte partida
+const pontIg=(x,y,ax)=>{const b=bAt(x,y);return!!b&&b.t==='ponte'&&eixoPonte(b)===ax};
+function nivPonte(x,y,ax,tem=pontIg){const X=ax==='x'?1:0,Y=1-X,c=s=>{let k=1;while(k<4&&tem(x+X*k*s,y+Y*k*s,ax))k++;const a=x+X*k*s,b=y+Y*k*s;return k>3||inb(a,b)&&G.ter[I(a,b)]===WATER&&!tem(a,b,ax)?9:k-1},l=c(-1),r=c(1);return[Math.min(l,r+1,3),Math.min(l+1,r,3)]}
+// por baixo de uma ponte só se passa a direito, pelo meio do arco
+const pilar=(x,y)=>{const b=bAt(Math.floor(x),Math.floor(y));return!!b&&b.t==='ponte'&&Math.abs((eixoPonte(b)==='x'?x-b.x:y-b.y)-.5)>.24};
+const aguaLivre=(x,y,X,Y)=>{const n=Math.ceil(Math.hypot(X-x,Y-y)/.3);for(let i=1;i<=n;i++){const a=x+(X-x)*i/n,b=y+(Y-y)*i/n;if(!agua(a,b)||pilar(a,b))return false}return true};
 // roda para um ângulo; o leme demora a responder
-function leme(u,an){const C=casco(u);if(u.h===undefined){u.h=an;u.v=0}const e=dang(an,u.h);u.w=(u.w||0)+clamp(clamp(e*2.2,-C[2],C[2])-(u.w||0),-C[2]*2.6*DT,C[2]*2.6*DT);u.h=dang(u.h+u.w*DT,0);u.dir=((Math.round(u.h/(Math.PI/2))%4)+4)%4;return Math.abs(e)}
+function leme(u,an){const C=casco(u);if(u.h===undefined){u.h=an;u.v=0}const e=dang(an,u.h),R=C[2]*(.34+.66*Math.min(1,Math.abs(u.v||0)/.8));u.w=(u.w||0)+clamp(clamp(e*2,-R,R)-(u.w||0),-C[2]*2*DT,C[2]*2*DT);u.h=dang(u.h+u.w*DT,0);u.dir=((Math.round(u.h/(Math.PI/2))%4)+4)%4;return Math.abs(e)}
 // anda para onde a proa aponta; velocidade negativa é remar para trás
 function avanca(u,vt){const C=casco(u);if(u.h===undefined){u.h=(u.dir||0)*Math.PI/2;u.v=0}u.v=(u.v||0)+clamp(vt-(u.v||0),-C[3]*1.7*DT,C[3]*DT);if(Math.abs(u.v)<.01&&!vt){u.v=0;return true}
   const x=u.x+Math.cos(u.h)*u.v*DT,y=u.y+Math.sin(u.h)*u.v*DT;if(!agua(x,y)){u.v*=.6;return false}u.x=x;u.y=y;if(Math.abs(u.v)>.12)u.mv=G.t;return true}
-function governa(u,tx,ty,vm,fim){const d=Math.hypot(tx-u.x,ty-u.y),C=casco(u),e=d>.05?leme(u,Math.atan2(ty-u.y,tx-u.x)+(G.t-u.tqt<.5?u.tqs*u.tqk:0)):0;let v=vm*Math.max(.14,Math.cos(Math.min(1.5,e*1.15)));if(fim)v=Math.min(v,Math.sqrt(1.6*C[3]*d)*.8+.06);
+function governa(u,tx,ty,vm,fim){const d=Math.hypot(tx-u.x,ty-u.y),C=casco(u),e=d>.05?leme(u,Math.atan2(ty-u.y,tx-u.x)+(G.t-u.tqt<.5?u.tqs*u.tqk:0)):0;let v=vm*Math.max(d>C[0]*1.7?.42:.16,Math.cos(Math.min(1.5,e*.95)));if(fim)v=Math.min(v,Math.sqrt(1.6*C[3]*d)*.8+.06);
   if(!agua(u.x+Math.cos(u.h)*C[0]*.5,u.y+Math.sin(u.h)*C[0]*.5))v=Math.min(v,vm*.45);
   if(!avanca(u,v)){const a=u.dir;moveTo(u,tx,ty,vm*.4*DT);if(!agua(u.x,u.y)){u.x-=(tx-u.x)*.02;u.y-=(ty-u.y)*.02}u.dir=a}return d}
 // segue um campo de distâncias, a apontar para o ponto mais longe que se vê por água
@@ -1617,7 +1626,7 @@ function rema(u,f,sp){sp*=.55+.45*tripo(u);const N=G.N;let i=stepField(f,u.x,u.y
   governa(u,u.px,u.py,sp);return true}
 // mercantes e pescadores: seguem o caminho deles, mas em curva
 function segueMar(u,sp){const p=u.path,N=G.N;if(!p||u.pi>=p.length)return true;const c=k=>[p[k]%N+.5,(p[k]/N|0)+.5],L=p.length-1,dk=k=>{const q=c(k);return Math.hypot(q[0]-u.x,q[1]-u.y)};
-  while(u.pi<L&&(dk(u.pi)<.9||dk(u.pi+1)<dk(u.pi)))u.pi++;
+  const pt1=k=>{const b=G.b[G.bid[p[k]]];return b&&b.t==='ponte'};while(u.pi<L&&(dk(u.pi)<(pt1(u.pi)||pt1(u.pi+1)?.4:.9)||dk(u.pi+1)<dk(u.pi)))u.pi++;
   const fim=c(L);if(u.pi===L&&dk(L)<.6){const a=u.dir;u.v=(u.v||0)*.96;if(moveTo(u,fim[0],fim[1],Math.max(.25,u.v)*DT)){u.pi=p.length;u.v=0}u.dir=a;return u.pi>=p.length}
   let k=Math.min(L,u.pi+4);while(k>u.pi&&!aguaLivre(u.x,u.y,...c(k)))k--;const q=c(k);governa(u,q[0],q[1],sp*PV,k===L);return false}
 
@@ -1837,7 +1846,7 @@ const A3D=(()=>{try{const e=document.getElementById('a3'),t=window.__A3||e&&e.te
 // abre no máximo 4 imagens de cada vez, para o telemóvel não parar ao entrar numa cidade
 const WQ=[];let wqN=0;const wqAnda=()=>{while(wqN<4&&WQ.length){const[s,r,j]=WQ.shift();wqN++;webp1(s).then(r,j).finally(()=>{wqN--;setTimeout(wqAnda,0)})}};
 const webp=s=>new Promise((r,j)=>{WQ.push([s,r,j]);wqAnda()});
-const webp1=async s=>{const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<a.length;i++)a[i]=b.charCodeAt(i);const m=await createImageBitmap(new Blob([a],{type:'image/webp'})),k=document.createElement('canvas');k.width=m.width;k.height=m.height;k.getContext('2d').drawImage(m,0,0);m.close();return k};
+const FIGB=window.__FIG;delete window.__FIG;const webp1=async s=>{let f;if(typeof s!=='string')f=FIGB.slice(s[0],s[0]+s[1],'image/webp');else{const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<a.length;i++)a[i]=b.charCodeAt(i);f=new Blob([a],{type:'image/webp'})}const m=await createImageBitmap(f),k=document.createElement('canvas');k.width=m.width;k.height=m.height;k.getContext('2d').drawImage(m,0,0);m.close();return k};
 const VAZIO=document.createElement('canvas');VAZIO.width=VAZIO.height=1;const NADA={img:VAZIO,ox:0,oy:0,w:1,h:1,nada:1};
 // árvores e rochas: sombra e desenho numa só imagem (metade dos desenhos por ecrã)
 function funde(s){const h=s.sh,sc=s.img.width/s.w,ox=Math.max(s.ox,h.ox),oy=Math.max(s.oy,h.oy),w=ox+Math.max(s.w-s.ox,h.w-h.ox),H=oy+Math.max(s.h-s.oy,h.h-h.oy),k=document.createElement('canvas');k.width=Math.ceil(w*sc);k.height=Math.ceil(H*sc);const x=k.getContext('2d');x.globalAlpha=h.a;x.drawImage(h.img,(ox-h.ox)*sc,(oy-h.oy)*sc,h.w*sc,h.h*sc);x.globalAlpha=1;x.drawImage(s.img,(ox-s.ox)*sc,(oy-s.oy)*sc,s.w*sc,s.h*sc);return{img:k,ox,oy,w:k.width/sc,h:k.height/sc}}
@@ -1849,7 +1858,7 @@ const F3MAX=(IOS?110:(navigator.deviceMemory||4)<=3?70:170)*1e6;
 function limpa3(){let n=0;const L=[];for(const k in F3){const r=F3[k];if(!r.q)continue;const i=r.q[0].img,m=i.width*i.height*4;n+=m;if(rt-r.t>12)L.push([r.t,k,m])}if(n>F3MAX)for(const[,k,m]of L.sort((a,b)=>a[0]-b[0])){delete F3[k];if((n-=m)<F3MAX*.8)break}return n}
 const FAM={aqued:1,muralha:1,vigia:1,escorpiao:1,balista:1};
 // nome da imagem para um edifício e o seu estado
-function nome3(t,v,o){switch(t){case'casa':return'casa_'+(o.lv||0)+'_'+(v%4);case'reserv':case'fonte':return t+'_'+(o.full?1:0);case'aqued':return'aqued_'+(o.m||0)+'_'+(o.full?1:0);case'muralha':case'vigia':case'escorpiao':case'balista':return t+'_'+(o.m||0);case'ponte':return'ponte_'+(o.ax||'x')+'_'+(o.a??1)+(o.b??1);case'portao':return'portao_'+(o.ax||'x')+'_'+(o.open?1:0);case'jardim':return'jardim_'+(v&3);case'q_trigo':case'olival':case'vinha':return t+'_'+(o.g??3);case'forte':return'forte_'+(o.part||'t')}return t}
+function nome3(t,v,o){switch(t){case'casa':return'casa_'+(o.lv||0)+'_'+(v%4);case'reserv':case'fonte':return t+'_'+(o.full?1:0);case'aqued':return'aqued_'+(o.m||0)+'_'+(o.full?1:0);case'muralha':case'vigia':case'escorpiao':case'balista':return t+'_'+(o.m||0);case'ponte':return(o.pt==='g'?'pontg_':'ponte_')+(o.ax||'x')+'_'+(o.a??1)+(o.b??1);case'portao':return'portao_'+(o.ax||'x')+'_'+(o.open?1:0);case'jardim':return'jardim_'+(v&3);case'q_trigo':case'olival':case'vinha':return t+'_'+(o.g??3);case'forte':return'forte_'+(o.part||'t')}return t}
 function vizinhos3(t,o){if(FAM[t])for(let m=0;m<16;m++)e3(t==='aqued'?`aqued_${m}_${o.full?1:0}`:t+'_'+m);else if(t==='portao')for(const a of['x','y'])for(const q of[0,1])e3(`portao_${a}_${q}`);else if(t==='casa'){for(const v of[0,1,2,3])if(o.lv<10)e3(`casa_${o.lv+1}_${v}`)}else if(t==='reserv'||t==='fonte'){e3(t+'_0');e3(t+'_1')}else if(o.g!==undefined&&B[t].farm)for(let g=0;g<4;g++)e3(t+'_'+g)}
 const S3={};
 function spr3(t,v,o,dmg){const n=nome3(t,v,o),gs=t==='armazem'&&o.gs&&o.gs.length?o.gs:null,k=n+(gs?'|'+gs.join():'')+'|'+dmg;let s=S3[k];if(s)return s;s=e3(n);if(!s){vizinhos3(t,o);return NADA}
@@ -1964,7 +1973,7 @@ function encaixes(b,x,y){for(const[a,d,u,v,l,m]of AQL){const o=bAt(b.x+a,b.y+d);
 const gateAx=b=>{const m=wallMask(b);if(m&5&&!(m&10))return'x';if(m&10&&!(m&5))return'y';const y=b.y*G.N+b.x,r=G.road;return r[y-1]&&r[y+1]&&!(r[y-G.N]&&r[y+G.N])?'y':'x'};
 function sprFor(b){const d=B[b.t],f=b.hp/d.hp,dm=f>.72?0:f>.45?1:f>.2?2:3;let v=0,o={};
   switch(b.t){case'casa':o.lv=b.lv;v=b.v;break;case'jardim':v=b.x*7%4+b.y%3;break;case'aqued':o.m=aqMask(b);o.full=b.full;o.road=G.road[I(b.x,b.y)]?1:0;break;case'reserv':case'fonte':o.full=b.full;break;
-   case'ponte':{const P0=(x,y)=>{const q=bAt(x,y);return q&&q.t==='ponte'&&(q.ax||'x')===o.ax};let ax=b.ax;if(!ax){const q=(x,y)=>{const e=bAt(x,y);return e&&e.t==='ponte'};ax=q(b.x-1,b.y)||q(b.x+1,b.y)?'x':q(b.x,b.y-1)||q(b.x,b.y+1)?'y':inb(b.x-1,b.y)&&G.ter[I(b.x-1,b.y)]!==WATER||inb(b.x+1,b.y)&&G.ter[I(b.x+1,b.y)]!==WATER?'x':'y';b.ax=ax}o.ax=ax;const X=ax==='x'?1:0,Y=1-X;o.a=P0(b.x-X,b.y-Y)?0:1;o.b=P0(b.x+X,b.y+Y)?0:1;break}
+   case'ponte':o.ax=eixoPonte(b);[o.a,o.b]=nivPonte(b.x,b.y,o.ax);break;
    case'muralha':case'vigia':case'escorpiao':case'balista':o.m=wallMask(b);v=b.t==='muralha'?(b.x*3+b.y*5)%3:0;break;case'portao':o.ax=gateAx(b);o.open=T.gate>.5;break;
    case'q_trigo':case'olival':case'vinha':o.g=Math.min(3,Math.floor((b.prog||0)*3.99));break;case'armazem':{o.gs=[];for(const g in b.st)for(let i=0;i<Math.ceil(b.st[g]/4)&&o.gs.length<9;i++)o.gs.push(g);break}}
   return[b.t,v,o,dm]}
@@ -1990,20 +1999,22 @@ function render(dt){
     else if(T.rk&&T.rk[i]===3&&(x*2+y*3)%5===0&&!G.bid[i]){const a=x&&!G.road[i-1],b=y&&!G.road[i-N];if(a!==b){const dx=a?-.38:0,dy=a?0:-.38;list.push({d:x+y+1+dx+dy,s:e3('arvrua_'+Math.floor(hash(x,y,5)*3))||NADA,x:wx+(dx-dy)*32,y:wy-16+(dx+dy)*16-hAt(x+.5,y+.5)*HS,tr:1})}}
     else if(G.tree[i])list.push({d:x+y+1,s:mataS(x,y,i),x:wx+(hash(x,y,31)-.5)*22,y:wy-16-hAt(x+.5,y+.5)*HS+(hash(x,y,32)-.5)*9,tr:1});}
   cx.stroke();
-  aqCuida();murCuida();for(const id in G.b){const b=G.b[id],wx=(b.x-b.y)*32,wy=(b.x+b.y)*16;if(!vis(wx,wy+b.s*16,b.s*32+60))continue;const h=Math.min(vh(b.x,b.y),vh(b.x+b.s,b.y+b.s),vh(b.x+b.s,b.y),vh(b.x,b.y+b.s))*HS;const a=sprFor(b);if(b.t==='forte'){a[2]={part:'b'};const F=bSpr('forte',0,{part:'f'},a[3]);list.push({d:b.x+b.y+b.s,s:bSpr(...a),x:wx,y:wy-h,b,front:F})}else{const n=b.t==='aqued'&&aqVe(b),m=B[b.t].wall&&murVe(b),g=m&&m.no?m.h:h;list.push({d:b.x+b.y+b.s,s:n?aqSpr(n,b.full,h,a[3]):m?murSpr(m,...a,g):bSpr(...a),x:wx,y:wy-g,b})}if(ESP[b.t])chegadas(b,list,vis)}
+  aqCuida();murCuida();for(const id in G.b){const b=G.b[id],wx=(b.x-b.y)*32,wy=(b.x+b.y)*16;if(!vis(wx,wy+b.s*16,b.s*32+60))continue;const h=Math.min(vh(b.x,b.y),vh(b.x+b.s,b.y+b.s),vh(b.x+b.s,b.y),vh(b.x,b.y+b.s))*HS;const a=sprFor(b);if(b.t==='forte'){a[2]={part:'b'};const F=bSpr('forte',0,{part:'f'},a[3]);list.push({d:b.x+b.y+b.s,s:bSpr(...a),x:wx,y:wy-h,b,front:F})}else if(b.t==='ponte')pecasPonte(b,wx,wy,list,a[2],a[3]);else{const n=b.t==='aqued'&&aqVe(b),m=B[b.t].wall&&murVe(b),g=m&&m.no?m.h:h;list.push({d:b.x+b.y+b.s,s:n?aqSpr(n,b.full,h,a[3]):m?murSpr(m,...a,g):bSpr(...a),x:wx,y:wy-g,b})}if(ESP[b.t])chegadas(b,list,vis)}
   if(ov)overlay(ov,ty0,ty1,tx0,tx1,vis);
   if(UI.mode)drawGridHint(tx0,tx1,ty0,ty1,vis);
   // sombras
   cx.globalAlpha=.24;for(const e of list){const h=e.s.sh;if(h)cx.globalAlpha=h.a||.24,cx.drawImage(h.img,(e.x-h.ox-cam.x)*z+VW/2,(e.y-h.oy-cam.y)*z+VH/2,h.w*z,h.h*z);if(e.front&&e.front.sh){const q=e.front.sh;cx.drawImage(q.img,(e.x-q.ox-cam.x)*z+VW/2,(e.y-q.oy-cam.y)*z+VH/2,q.w*z,q.h*z)}}cx.globalAlpha=1;
   // unidades
   const inF={},dv=Math.min(.12,dt*G.speed);porta(G.u);
-  for(const u of G.u){if(u.dead||u.del>0)continue;if(u.inF&&u.k==='sol'){(inF[u.leg]=inF[u.leg]||[]).push(u);continue}const ov8=vis8(u,dv),ux=ov8.x,uy=ov8.y;if(u.k==='carav')mulas(u,list,vis);const wx=(ux-uy)*32,wy=(ux+uy)*16;if(!vis(wx,wy,60))continue;const pb=G.bid[I(clamp(Math.floor(u.x),0,N-1),clamp(Math.floor(u.y),0,N-1))],mz=u.wall?murAlt(ux,uy):null,zt=u.wall?31+(mz===null?0:mz-hAt(clamp(ux,0,N-.01),clamp(uy,0,N-.01))*HS):pb&&!CORPO[u.typ]&&u.k!=='nau'&&u.k!=='pir'&&u.k!=='navio'&&u.k!=='barco'&&G.b[pb]&&G.b[pb].t==='ponte'?6:0;u.zz=u.zz===undefined?zt:lerp(u.zz,zt,.18);list.push({d:ux+uy+(u.wall?.4:zt?1.1:0),u,x:wx+(u.k==='sol'||u.k==='ini'?(hash(u.id,1)-.5)*5:0),y:wy+(u.k==='sol'||u.k==='ini'?(hash(u.id,2)-.5)*3:0)-hAt(clamp(ux,0,N-.01),clamp(uy,0,N-.01))*HS-u.zz})}
-  for(const f of T.fx)if(f.k==='morto')list.push({d:f.x+f.y-.6,f,x:(f.x-f.y)*32,y:(f.x+f.y)*16-hAt(clamp(f.x,0,N-.01),clamp(f.y,0,N-.01))*HS-(f.z||0)});
+  for(const u of G.u){if(u.dead||u.del>0)continue;if(u.inF&&u.k==='sol'){(inF[u.leg]=inF[u.leg]||[]).push(u);continue}const ov8=vis8(u,dv),ux=ov8.x,uy=ov8.y;if(u.k==='carav')mulas(u,list,vis);const wx=(ux-uy)*32,wy=(ux+uy)*16;if(!vis(wx,wy,60))continue;const nv=u.k==='nau'||u.k==='pir'||u.k==='navio'||u.k==='barco',za=nv||u.wall?null:pontAlt(ux,uy),mz=u.wall?murAlt(ux,uy):null,zt=u.wall?31+(mz===null?0:mz-hAt(clamp(ux,0,N-.01),clamp(uy,0,N-.01))*HS):za!==null?za-hAt(clamp(ux,0,N-.01),clamp(uy,0,N-.01))*HS:0;u.zz=u.zz===undefined?zt:lerp(u.zz,zt,za!==null?.5:.18);list.push({d:nv?dNavio(u,ux,uy,ov8.h):za!==null?dPonte(ux,uy):ux+uy+(u.wall?.4:0),u,x:wx+(u.k==='sol'||u.k==='ini'?(hash(u.id,1)-.5)*5:0),y:wy+(u.k==='sol'||u.k==='ini'?(hash(u.id,2)-.5)*3:0)-hAt(clamp(ux,0,N-.01),clamp(uy,0,N-.01))*HS-u.zz})}
+  for(const f of T.fx)if(f.k==='morto'){const za=pontAlt(f.x,f.y);list.push({d:za!==null?dPonte(f.x,f.y)-.02:f.x+f.y-(f.t<1.5?0:.6),f,x:(f.x-f.y)*32,y:(f.x+f.y)*16-(za??hAt(clamp(f.x,0,N-.01),clamp(f.y,0,N-.01))*HS)-(f.z||0)})};
   for(const f of T.fx)if(f.k==='cravada'){const wx=(f.x-f.y)*32,wy=(f.x+f.y)*16-hAt(clamp(f.x,0,N-.01),clamp(f.y,0,N-.01))*HS-f.z;if(vis(wx,wy,40))list.push({d:f.x+f.y-.3,v:()=>cravada(f,wx,wy)})}
   list.sort((a,b)=>a.d-b.d);
   marcas(list);tartaruga();
   // muitas tropas num telemóvel lento: sombras simples, todas de uma vez
   chaoAlvo();T.sSimp=UI.lento&&T.sol.length+T.ini.length>80;if(T.sSimp){cx.fillStyle='rgba(40,28,18,.3)';cx.beginPath();for(const e of list)if(e.u&&(e.u.k==='sol'||e.u.k==='ini')){const p=pt(e.x+3,e.y+1);cx.moveTo(p[0]+7*z,p[1]);cx.ellipse(p[0],p[1],7*z,3*z,0,0,TAU)}cx.fill()}
+  // a espuma fica na água: por baixo de todos os cascos, também do navio que vem atrás
+  for(const e of list)if(e.u&&(e.u.k==='nau'||e.u.k==='pir'||e.u.k==='navio'||e.u.k==='barco')){const v=vis8(e.u,0);rasto(e.u,v,e.x,e.y,v.sp>.1,e.u.k==='barco'&&(e.u.id&1)?1.3:casco(e.u)[0])}
   for(const e of list){
     if(e.u||e.mu){if(T.noite>.04)REG=e.reg=[];if(e.u)drawUnit(e.u,e.x,e.y);else drawMula(e.mu,e.x,e.y);REG=null;if(e.reg)luar(e.reg);continue}
     if(e.f){drawMorto(e.f,e.x,e.y);continue}if(e.v){e.v();continue}
@@ -2025,7 +2036,7 @@ const s2raw=(sx,sy)=>{const wx=(sx-VW/2)/cam.z+cam.x,wy=(sy-VH/2)/cam.z+cam.y;re
 const covers=e=>{const g=UI.ghost.cells[0];return g&&e.b.x+e.b.y>g[0]+g[1]&&Math.abs((e.b.x-e.b.y)-(g[0]-g[1]))<3&&e.b.x+e.b.y-g[0]-g[1]<5};
 function pt(x,y){return[(x-cam.x)*cam.z+VW/2,(y-cam.y)*cam.z+VH/2]}
 // navio a afundar: inclina, desce e fica cortado pela linha de água
-function afunda(f,k,z){const x=(f.x-f.y)*32,y=(f.x+f.y)*16,vf=V16[((Math.round((f.h??(f.dir||0)*Math.PI/2)/P8)%16)+16)%16],s=(Q=>Q?Q[Q.length-1]:NADA)(q8(A3F[f.typ+'_f']?f.typ:'navio',vf[0])),q=pt(x,y);cx.save();cx.beginPath();cx.rect(q[0]-90*z,q[1]-120*z,180*z,124*z);cx.clip();cx.globalAlpha=clamp(3.4-k*3.6,0,1);cx.translate(q[0],q[1]);if(vf[1])cx.scale(-1,1);cx.rotate(k*.62);cx.translate(0,k*38*z);s.sw?cx.drawImage(s.img,0,s.sy,s.sw,s.sh2,-s.ox*z,-s.oy*z,s.w*z,s.h*z):cx.drawImage(s.img,-s.ox*z,-s.oy*z,s.w*z,s.h*z);cx.restore();cx.strokeStyle='rgba(236,247,247,'+(.7*(1-k))+')';cx.lineWidth=1.3*z;for(let i=0;i<3;i++){const r=((k*2+i/3)%1)*34*z;cx.beginPath();cx.ellipse(q[0],q[1],r,r*.5,0,0,TAU);cx.stroke()}if(k<.6)smoke(x,y-10,.5*(1-k),7)}
+function afunda(f,k,z){const x=(f.x-f.y)*32,y=(f.x+f.y)*16,vf=vNav(Math.round((f.h??(f.dir||0)*Math.PI/2)/PND)),s=(Q=>Q?Q[0]:NADA)(naImg(A3F[f.typ+'_0']?f.typ:'navio','',vf[0])),q=pt(x,y);cx.save();cx.beginPath();cx.rect(q[0]-90*z,q[1]-120*z,180*z,124*z);cx.clip();cx.globalAlpha=clamp(3.4-k*3.6,0,1);cx.translate(q[0],q[1]);if(vf[1])cx.scale(-1,1);cx.rotate(k*.62);cx.translate(0,k*38*z);s.sw?cx.drawImage(s.img,0,s.sy,s.sw,s.sh2,-s.ox*z,-s.oy*z,s.w*z,s.h*z):cx.drawImage(s.img,-s.ox*z,-s.oy*z,s.w*z,s.h*z);cx.restore();cx.strokeStyle='rgba(236,247,247,'+(.7*(1-k))+')';cx.lineWidth=1.3*z;for(let i=0;i<3;i++){const r=((k*2+i/3)%1)*34*z;cx.beginPath();cx.ellipse(q[0],q[1],r,r*.5,0,0,TAU);cx.stroke()}if(k<.6)smoke(x,y-10,.5*(1-k),7)}
 
 const PUF={};function puff(k){if(PUF[k])return PUF[k];const v=document.createElement('canvas');v.width=v.height=64;const x=v.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,31),S={fumo:[[0,'rgba(74,66,60,.85)'],[.5,'rgba(84,76,70,.45)'],[1,'rgba(96,88,80,0)']],brasa:[[0,'rgba(255,190,90,.75)'],[.4,'rgba(240,120,40,.35)'],[1,'rgba(200,60,20,0)']],po:[[0,'rgba(196,172,132,.8)'],[.55,'rgba(196,172,132,.4)'],[1,'rgba(196,172,132,0)']]}[k];for(const q of S)g.addColorStop(...q);x.fillStyle=g;x.fillRect(0,0,64,64);return PUF[k]=v}
 function smoke(x,y,a,id){const im=puff('fumo');for(let i=0;i<6;i++){const t=(rt*.26+i/6+hash(id)*3)%1,p=pt(x+Math.sin(t*5+i)*3+t*t*24,y-t*58),r=(5+t*17)*cam.z;cx.globalAlpha=a*Math.min(1,t*6)*(1-t);cx.drawImage(im,p[0]-r,p[1]-r,r*2,r*2)}cx.globalAlpha=1}
@@ -2070,8 +2081,8 @@ function drawGhost(z){const g=UI.ghost,t=UI.mode.t,a=.62+.16*Math.sin(rt*4);
   if(!B[t]||t==='estrada'||t==='viamil')return;cx.globalAlpha=a;const set=new Set(g.cells.map(q=>q[0]+','+q[1]));
   let nv=null;if(t==='aqued'){const L=g.cells.filter(q=>!q[2]).map(q=>[q[0],q[1]]);for(const b of vals(G))if(b.t==='aqued')L.push([b.x,b.y]);const nova={t:'aqued'};nv=aqNivel(L,(x,y)=>set.has(x+','+y)?nova:bAt(x,y))}
   if(B[t].wall){const nova={t},L=g.cells.filter(q=>!q[2]).map(q=>[q[0],q[1],t]);for(const b of vals(G))if(B[b.t].wall&&!set.has(b.x+','+b.y))L.push([b.x,b.y,b.t]);nv=murNivel(L,(x,y)=>set.has(x+','+y)?nova:bAt(x,y))}
-  for(const q of g.cells.slice().sort((a,b)=>a[0]+a[1]-b[0]-b[1])){if(q[2])continue;let o={},T1=t;if(t==='muralha'||B[t].rng||t==='aqued'){let m=0;for(const[a,d,v]of[[-1,0,1],[0,-1,2],[1,0,4],[0,1,8]]){const n=bAt(q[0]+a,q[1]+d);if(set.has((q[0]+a)+','+(q[1]+d))||n&&(t==='aqued'?n.t==='aqued'||n.t==='reserv':B[n.t].wall))m|=v}o.m=m}if(t==='portao')o={ax:G.road[I(q[0],q[1])]&&G.road[I(q[0]-1,q[1])]?'y':'x',open:1};if(t==='casa')o.lv=0;if(t==='ponte'){o.ax=q[4]||'x';const X=o.ax==='x'?1:0,Y=1-X;o.a=set.has((q[0]-X)+','+(q[1]-Y))?0:1;o.b=set.has((q[0]+X)+','+(q[1]+Y))?0:1}if(B[t].farm)o.g=3;if(t==='forte'){blit(bSpr(t,0,{part:'b'}),(q[0]-q[1])*32,(q[0]+q[1])*16-vh(q[0],q[1])*HS);o.part='f'}
-    const na=nv&&nv.M.get(nv.k(q[0],q[1]));mu=na&&t!=='aqued',gy=(q[0]+q[1])*16-(mu?na.h:na?aqAlt(q[0],q[1]):vh(q[0],q[1])*HS);blit(mu?murSpr(na,T1,0,o,0,na.h):na?aqSpr(na,0,aqAlt(q[0],q[1])):bSpr(T1,0,o),(q[0]-q[1])*32,gy);if(ARMAT[t])armaT({t,x:q[0],y:q[1],w:0,ammo:1},(q[0]-q[1])*32,gy)}cx.globalAlpha=1;
+  for(const q of g.cells.slice().sort((a,b)=>a[0]+a[1]-b[0]-b[1])){if(q[2])continue;let o={},T1=t;if(t==='muralha'||B[t].rng||t==='aqued'){let m=0;for(const[a,d,v]of[[-1,0,1],[0,-1,2],[1,0,4],[0,1,8]]){const n=bAt(q[0]+a,q[1]+d);if(set.has((q[0]+a)+','+(q[1]+d))||n&&(t==='aqued'?n.t==='aqued'||n.t==='reserv':B[n.t].wall))m|=v}o.m=m}if(t==='portao')o={ax:G.road[I(q[0],q[1])]&&G.road[I(q[0]-1,q[1])]?'y':'x',open:1};if(t==='casa')o.lv=0;if(t==='ponte'){o.ax=q[4]||'x';[o.a,o.b]=nivPonte(q[0],q[1],o.ax,(x,y,a)=>set.has(x+','+y)||pontIg(x,y,a))}if(B[t].farm)o.g=3;if(t==='forte'){blit(bSpr(t,0,{part:'b'}),(q[0]-q[1])*32,(q[0]+q[1])*16-vh(q[0],q[1])*HS);o.part='f'}
+    const na=nv&&nv.M.get(nv.k(q[0],q[1])),mu=na&&t!=='aqued',gy=(q[0]+q[1])*16-(mu?na.h:na?aqAlt(q[0],q[1]):vh(q[0],q[1])*HS);if(t==='ponte'&&o.a)blit(e3('pontp_'+o.ax+'_'+o.a)||NADA,(q[0]-q[1])*32,gy);blit(mu?murSpr(na,T1,0,o,0,na.h):na?aqSpr(na,0,aqAlt(q[0],q[1])):bSpr(T1,0,o),(q[0]-q[1])*32,gy);if(ARMAT[t])armaT({t,x:q[0],y:q[1],w:0,ammo:1},(q[0]-q[1])*32,gy)}cx.globalAlpha=1;
   const q=g.cells[0],R0={poco:4,fonte:5,reserv:9}[t]||B[t].rng;if(q&&R0)ring(q[0]+B[t].s/2,q[1]+B[t].s/2,R0+(B[t].rng?0:.5),null,B[t].rng?'rgba(165,50,42,.9)':'rgba(47,112,150,.9)',1)}
 // quem leva o escudo à frente e quem o leva por cima
 function tartaruga(){for(const u of T.sol){const l=G.legs[u.leg];u.tt=l&&l.form==='testudo'&&l.mode==='ordem'&&!l.wall?(u.x-l.ox)*l.fx+(u.y-l.oy)*l.fy>-.13&&Math.hypot(u.x-l.ox,u.y-l.oy)<1.2?2:1:0}}
@@ -2275,15 +2286,10 @@ function drawUnit(u,x,y){if(u.k==='nau'||u.k==='pir'||u.k==='barco'||u.k==='navi
 // carro de mão: o homem empurra. Quem está mais longe da câmara é desenhado primeiro
 function drawCarro(u,v,x,y,vw,mi,anda){const H=q8(hash(u.id,3)>.5?'obreiro1':'obreiro',vw),C=q8('carro',vw),L=u.n>0&&q8('cargas',vw),j=CG3.indexOf(u.g),h=H&&H[anda?passo8(v,CICLO.carro,u.id):NPQ],c=C&&C[Math.floor(v.d/.05)%4],l=L&&j>=0&&L[j];
   somb(x,y,.2,v.h);const E1=TAMP*(.97+hash(u.id,11)*.06),h1=h&&escS(h,E1),longe=vw==='b'||vw==='c';if(!longe)blitM(h1,mi,x,y);blitM(c,mi,x,y);if(l)blitM(l,mi,x,y);if(longe)blitM(h1,mi,x,y)}
-// quem cai: tomba no sentido em que estava e fica no chão. As máquinas desfazem-se
-function drawMorto(f,x,y){const D=(EN[f.typ]||UN[f.typ]||{}),v=f.v||{s:0,h:0},[vw,mi]=V8[v.s||0],h=hash(f.id||0,13);cx.globalAlpha=clamp((f.T-f.t)/2.5,0,1);
-  if(D.maq){const q=q8('destroco',vw==='b'||vw==='c'?'b':'f');if(q)blitM(q[f.typ==='carrob'||f.typ==='onagro'?0:q.length>1?1:0],mi,x,y);if(f.t<9)smoke(x,y-10,.35*(1-f.t/9),f.id||1);cx.globalAlpha=1;return}
-  const T0=f.typ==='elefante'?.9:.42;if(f.t<T0||f.typ==='elefante'){const q=q8(fig3n(f.typ,Math.floor(hash(f.id||0,3)*(NV3[f.typ]||1))),vw);if(q){const s=escS(q[Math.min(NPQ,q.length-1)>8&&f.typ==='elefante'?8:Math.min(NPQ,q.length-1)],f.typ==='elefante'?1:TAMP),k=clamp(f.t/T0),a=k*k*1.45*(mi?-1:1)*(vw==='b'||vw==='c'?1:-1),p=pt(x,y),z=cam.z;cx.save();cx.translate(p[0],p[1]);cx.scale(mi?-1:1,1-.25*k);cx.rotate(a*(mi?-1:1));if(f.typ==='elefante'&&f.t>f.T-2.5)cx.globalAlpha=clamp((f.T-f.t)/2.5,0,1);cx.drawImage(s.img,0,s.sy,s.sw,s.sh2,-s.ox*z,-s.oy*z,s.w*z,s.h*z);cx.restore();cx.globalAlpha=1;return}}
-  const q=q8('morto',h>.5?'f':'b');if(q){const i=f.s?(h*7%1>.5?0:2):f.typ==='saqueador'||f.typ==='arqueiro'||f.typ==='bretao'?1:3;blitM(escS(q[Math.min(i,q.length-1)],TAMP),h*3%1>.5?1:0,x,y)}cx.globalAlpha=1}
 // animais de carga: seguem o rasto do mercador
 function mulas(u,list,vis){const v=vis8(u,0),t=v.tr;if(t.length<2)return;for(let k=1;k<=2;k++){const D=v.d-.35-k*.62;let i=t.length-1;while(i>0&&t[i-1][2]>D)i--;if(i<1)continue;const a=t[i-1],b=t[i],f=clamp((D-a[2])/((b[2]-a[2])||1)),x=lerp(a[0],b[0],f),y=lerp(a[1],b[1],f);
     const m=v['m'+k]=v['m'+k]||{h:Math.atan2(b[1]-a[1],b[0]-a[0]),s:0};if(v.sp>.12)m.h+=dang(Math.atan2(b[1]-a[1],b[0]-a[0]),m.h)*.12;if(Math.abs(dang(m.h,m.s*Math.PI/4))>.5)m.s=((Math.round(m.h/(Math.PI/4))%8)+8)%8;
-    const wx=(x-y)*32,wy=(x+y)*16;if(vis(wx,wy,60))list.push({d:x+y,mu:{n:'mula'+(k+(u.id||0)&1),s:m.s,h:m.h,a:v.sp>.12,d:D,id:u.id+k*7},x:wx,y:wy-hAt(clamp(x,0,G.N-.01),clamp(y,0,G.N-.01))*HS})}}
+    const wx=(x-y)*32,wy=(x+y)*16;const za=pontAlt(x,y);if(vis(wx,wy,60))list.push({d:za!==null?dPonte(x,y):x+y,mu:{n:'mula'+(k+(u.id||0)&1),s:m.s,h:m.h,a:v.sp>.12,d:D,id:u.id+k*7},x:wx,y:wy-(za??hAt(clamp(x,0,G.N-.01),clamp(y,0,G.N-.01))*HS)})}}
 function drawMula(m,x,y){const[vw,mi]=V8[m.s],q=q8(m.n,vw);if(!q)return;somb(x,y,.15,m.h);blitM(q[m.a?((Math.floor((m.d/CICLO.mula+hash(m.id,4))*NPQ)%NPQ)+NPQ)%NPQ:NPQ],mi,x,y)}
 // espuma: manchas rendilhadas, feitas uma vez
 let ESPU=null;function espu(){if(ESPU)return ESPU;const S=48;return ESPU=[0,1,2].map(k=>{const q=document.createElement('canvas');q.width=q.height=S;const x=q.getContext('2d'),I0=x.createImageData(S,S),D=I0.data;for(let j=0;j<S;j++)for(let i=0;i<S;i++){const r=Math.hypot(i-23.5,j-23.5)/24,n=fbm(i*.17+k*40,j*.17+9,3),v=clamp((1-r)*1.5,-9,9)*ssp(.4,.62,n+(1-r)*.12),z=(j*S+i)*4;D[z]=236;D[z+1]=246;D[z+2]=244;D[z+3]=v*255}x.putImageData(I0,0,0);return q})}
@@ -2294,8 +2300,10 @@ function rasto(u,v,x,y,mv,L){const E=espu(),z=cam.z,R0=v.es||(v.es=[]),co=Math.c
   // sombra na água, para o lado oposto ao sol, e espuma encostada ao casco
   const q=pt(x+3*L,y+2*L),an=Math.atan2(dy,dx),m=Math.hypot(dx,dy);for(const[k,a]of[[1.12,.16],[.92,.24]]){cx.beginPath();cx.ellipse(q[0],q[1],m*L*.52*k*z,7.5*L*k*z,an,0,TAU);cx.fillStyle='rgba(6,34,48,'+a+')';cx.fill()}
   for(let i=0;i<6;i++){const f=(i/5-.5)*.86*L,w=(1-Math.pow(Math.abs(i/5-.5)*2,2)*.7)*.17*L*(mv?1.15:1),b=.5+.5*Math.sin(rt*2.2+i*1.9+(u.id||0));for(const s of[-1,1]){const X=x+dx*f-(si*s*w+co*s*w)*32,Y=y+dy*f+(co*s*w-si*s*w)*16,p=pt(X,Y),r=(3.4+b*1.8)*L*z;cx.globalAlpha=(mv?.62:.34)*(.6+b*.4);cx.drawImage(E[i%3],p[0]-r,p[1]-r*.5,r*2,r)}}cx.globalAlpha=1}
-// navios: 16 direções (de 22,5 em 22,5 graus) -> [vista, espelhada]
-const V16=[['f',0],['g',0],['d',0],['g',1],['f',1],['h',1],['e',1],['i',1],['b',0],['j',1],['c',0],['j',0],['b',1],['i',0],['e',0],['h',0]],P8=Math.PI/8;
+// navios: 64 direções. Vista 0 aponta para baixo no ecrã, 32 para cima; do outro lado usa-se a mesma imagem ao espelho
+const ND=64,PND=TAU/ND,vNav=n=>{const v=(((8-n)%ND)+ND)%ND;return v>32?[ND-v,1]:[v,0]},angN=v=>Math.PI/4-v*PND;
+// imagem de uma parte do navio; enquanto não abre usa a vista mais próxima que já esteja pronta
+const naImg=(k,p,v)=>{const S=f3(k+p+'_'+v);if(S)return S;for(let d=1;d<33;d++)for(const w of[v-d,v+d]){const r=F3[k+p+'_'+w];if(r&&r.q)return r.q}return null};
 // casco a balouçar com as ondas; a imagem inclina-se um pouco para o rumo exato, com o mastro sempre direito
 function blitB(s,m,x,y,a,k=1,sx=1,ky=0,reg=1){if(!s||s.nada)return;if(REG&&reg)REG.push(s,m,x,y);const p=pt(x,y),z=cam.z;cx.save();cx.globalAlpha*=k;cx.translate(p[0],p[1]);cx.rotate(a);cx.transform(sx,ky,0,1,0,0);if(m)cx.scale(-1,1);cx.drawImage(s.img,0,s.sy,s.sw,s.sh2,-s.ox*z,-s.oy*z,s.w*z,s.h*z);cx.restore()}
 // marca na água com a forma e o rumo do casco
@@ -2304,22 +2312,29 @@ function marcaCasco(u,cor,f,e=1){const v=VSM.get(u)||{x:u.x,y:u.y,h:u.h||0},C=ca
   if(f){cx.fillStyle=f;cx.fill()}cx.lineJoin='round';cx.strokeStyle='rgba(20,30,34,.38)';cx.lineWidth=4*z;cx.stroke();cx.strokeStyle=cor;cx.lineWidth=2*z;cx.stroke()}
 const REMA={liburna:1,trirreme:1,pirata:1,birreme:1,transporte:1};
 function drawNau(u,x,y,al){const z=cam.z,v=vis8(u,0),k=u.k==='nau'||u.k==='pir'?u.typ:u.k==='barco'&&(u.id&1)?'barco1':u.k,mv=v.sp>.1,q=pt(x,y);
-  const n0=((Math.round(v.h/P8)%16)+16)%16;if(v.n===undefined)v.n=n0;else if(n0!==v.n&&Math.abs(dang(v.h,v.n*P8))>P8*.62){v.na=v.n;v.n=n0;v.nt=rt}
-  if(!al)rasto(u,v,x,y,mv,k==='barco1'?1.3:casco(u)[0]);
+  const n0=((Math.round(v.h/PND)%ND)+ND)%ND;if(v.n===undefined)v.n=n0;else if(n0!==v.n&&Math.abs(dang(v.h,v.n*PND))>PND*.62){const p=(n0-v.n+ND)%ND;v.na=v.n;v.n=n0;v.nt=p===1||p===ND-1?rt:0}
   if(!al&&nauSel(u))marcaCasco(u,'rgba(255,243,207,.95)','rgba(255,243,207,.13)');
   const dt=clamp(rt-(v.rt||rt),0,.1);v.rt=rt;v.ri=(v.ri||0)+((mv?1:0)-(v.ri||0))*(1-Math.exp(-dt*3.5));v.rf=(((v.rf??hash(u.id))+dt*(mv?.34+v.sp*.3:.2)*(u.v<-.05?-1:1))%1+1)%1;
-  // galga a onda, inclina-se nas curvas e levanta a proa a acelerar
-  const bal=Math.sin(rt*1.15+u.id*2.3)*(u.k==='barco'?.045:.018)+clamp(-(u.w||0)*.03,-.03,.03),yy=y+Math.sin(rt*1.6+u.id)*.9;
-  const dobra=n=>{const h=n*P8,e=dang(v.h,h),ax=Math.cos(h)-Math.sin(h),bx=Math.cos(h+e)-Math.sin(h+e),ay=(Math.cos(h)+Math.sin(h))/2,by=(Math.cos(h+e)+Math.sin(h+e))/2;return Math.abs(ax)>.4?[clamp(bx/ax,.88,1.12),clamp((by-ay)/ax,-.12,.12)]:[1,0]};
-  // casco, depois os remos (uma imagem funde-se na seguinte), depois a gente e por fim o que está à frente dela
+  // galga a onda e inclina-se para fora nas curvas, devagar
+  v.he=(v.he||0)+(clamp((u.w||0)*(.02+v.sp*.045),-.075,.075)-(v.he||0))*(1-Math.exp(-dt*2.2));
+  const bal=Math.sin(rt*1.15+u.id*2.3)*(u.k==='barco'?.045:.018)-v.he*(Math.cos(v.h+Math.PI/4)>=0?1:-1)*Math.abs(Math.cos(v.h+Math.PI/4)),yy=y+Math.sin(rt*1.6+u.id)*.9;
+  // mastro: vela enrolada, depois deita-se; volta a subir depois da ponte
+  if(!al){v.mq=mastroBaixo(u,v,mv);v.ma=clamp((v.ma||0)+(v.mq?1:-1)*dt*Math.max(.4,G.speed)*(G.speed?.62:0))}
+  const dobra=n=>{const h=n*PND,e=dang(v.h,h),ax=Math.cos(h)-Math.sin(h),bx=Math.cos(h+e)-Math.sin(h+e),ay=(Math.cos(h)+Math.sin(h))/2,by=(Math.cos(h+e)+Math.sin(h+e))/2;return Math.abs(ax)>.3?[clamp(bx/ax,.88,1.12),clamp((by-ay)/ax,-.12,.12)]:[1,0]};
+  // partes que só têm metade das direções: a mais próxima do rumo
+  const perto=(n,m)=>n%m?((Math.round(v.h/PND/m)*m%ND)+ND)%ND:n,mr=F3MAX<1e8||UI.lento?4:2;
   // pede já as vistas vizinhas, para nada aparecer a meio de uma curva
-  if(v.pd!==v.n){v.pd=v.n;for(const d of[0,1,15]){const w=V16[(v.n+d)%16][0];f3(k+'_'+w);f3(k+'p_'+w);if(REMA[k])f3(k+'r_'+w)}}
-  const pinta=(n,al2,reg)=>{const[vw,mi]=V16[n],S=f3(k+'_'+vw)||q8(k,V8[(n+1>>1)%8][0]);if(!S)return;const[sx,ky]=dobra(n);blitB(S[0],mi,x,yy,bal,al2,sx,ky,reg);const O=REMA[k]&&f3(k+'r_'+vw);if(!O)return;const m=O.length-1,f=v.rf*m,i=Math.floor(f)%m;
+  if(v.pd!==v.n){v.pd=v.n;const g=u.w>=0?1:-1;for(const d of[0,g,2*g,3*g,-g]){const w=vNav(v.n+d)[0];f3(k+'_'+w);f3(k+'p_'+w)}if(REMA[k])for(const d of[0,mr*g])f3(k+'r_'+vNav(perto(v.n,mr)+d)[0])}
+  // casco e mastro: [parte, quadro] em cada fase de baixar, e quanto já passou para a seguinte
+  const mf=v.ma*4,mi0=Math.min(3,Math.floor(mf)),mk=mf-mi0,fase=(p,m)=>m?[p==='p'?'q':'b',m-1]:[p==='p'?'p':'',0];
+  const parte=(p,n,al2,reg)=>{const um=(m,a)=>{const[P,q]=fase(p,m),n2=m?perto(n,2):n,[vw,mi]=vNav(n2),S=naImg(k,P,vw)||(p?null:naImg(k,'',vw));if(S)blitB(S[Math.min(q,S.length-1)],mi,x,yy,bal,al2*a,...dobra(n2),reg)};if(!mf)um(0,1);else{um(mi0,Math.min(1,2-2*mk));if(mk>0)um(mi0+1,Math.min(1,2*mk))}};
+  // casco, depois os remos (uma imagem funde-se na seguinte), depois a gente e por fim o que está à frente dela
+  const pinta=(n,al2,reg)=>{parte('',n,al2,reg);if(!REMA[k])return;const n2=perto(n,mr),[vw,mi]=vNav(n2),O=naImg(k,'r',vw);if(!O)return;const[sx,ky]=dobra(n2),m=O.length-1,f=v.rf*m,i=Math.floor(f)%m;
       if(v.ri<.97)blitB(O[m],mi,x,yy,bal,al2*(v.ri<.03?1:1-v.ri*v.ri),sx,ky,0);if(v.ri<.03)return;al2*=v.ri;blitB(O[i],mi,x,yy,bal,al2,sx,ky,0);blitB(O[(i+1)%m],mi,x,yy,bal,al2*(f-Math.floor(f)),sx,ky,0)},
-    frente=(n,al2)=>{const[vw,mi]=V16[n],S=f3(k+'p_'+vw);if(S)blitB(S[0],mi,x,yy,bal,al2,...dobra(n),0)},baixo=Math.sin(u.h||0)+Math.cos(u.h||0)>0;if(!baixo)prancha(u,x,y);
-  const tr=v.nt?clamp((rt-v.nt)/.16):1,mis=tr<1&&tr>=0;if(mis){pinta(v.na,Math.min(1,2-2*tr),1);pinta(v.n,Math.min(1,2*tr),0)}else pinta(v.n,1,1);
-  {const[sx,ky]=dobra(v.n),B1=Math.cos(bal),B2=Math.sin(bal);tripula(u,v,k,v.n,v.n*P8,mv,(s,m,X,Y,reg)=>{const a=X*sx,b=Y+X*ky,A=x+a*B1-b*B2,C=yy+a*B2+b*B1;if(REG&&reg)REG.push(s,m,A,C);blitB(s,m,A,C,bal*.6,1,1,0,0)},mis?v.na:undefined,tr)}
-  if(mis){frente(v.na,1-tr);frente(v.n,tr)}else frente(v.n,1);if(baixo)prancha(u,x,y);
+    baixo=Math.sin(u.h||0)+Math.cos(u.h||0)>0;if(!baixo)prancha(u,x,y);
+  const tr=v.nt?clamp((rt-v.nt)/.07):1,mis=tr<1&&tr>=0;if(mis){pinta(v.na,1,1);pinta(v.n,tr,0)}else pinta(v.n,1,1);
+  {const[sx,ky]=dobra(v.n),B1=Math.cos(bal),B2=Math.sin(bal);tripula(u,v,k,v.n,v.n*PND,mv,(s,m,X,Y,reg,op=1)=>{const a=X*sx,b=Y+X*ky,A=x+a*B1-b*B2,C=yy+a*B2+b*B1;if(REG&&reg)REG.push(s,m,A,C);blitB(s,m,A,C,bal*.6,op,1,0,0)},mis?v.na:undefined,tr)}
+  if(mis){parte('p',v.na,1,0);parte('p',v.n,tr,0)}else parte('p',v.n,1,0);if(baixo)prancha(u,x,y);
   if(u.k==='nau'||u.k==='pir'){const m=(u.k==='nau'?NAU:PIR)[u.typ].hp,S=u.k==='nau';if(u.hp<m||u.hit&&G.t-u.hit<3){cx.fillStyle='rgba(50,32,22,.75)';cx.fillRect(q[0]-14*z,q[1]+9*z,28*z,3.4*z);cx.fillStyle=S?'#93a457':'#b23a2c';cx.fillRect(q[0]-13.4*z,q[1]+9.6*z,26.8*z*clamp(u.hp/m,0,1),2.2*z)}
     cx.beginPath();cx.moveTo(q[0]-4*z,q[1]-60*z);cx.lineTo(q[0]+4*z,q[1]-60*z);cx.lineTo(q[0],q[1]-54*z);cx.closePath();cx.fillStyle=S?'#c8432f':'#241d1c';cx.fill();cx.strokeStyle='#f6ead0';cx.lineWidth=1;cx.stroke();if(u.hp<m*.4)smoke(x,y-14,.45,u.id)}}
 
@@ -2603,8 +2618,8 @@ function apagaFogo(u,b,x,y){const par=u.id&1?1:-1,cx0=b.x+b.s/2,cy0=b.y+b.s/2;le
   return true}
 
 // ===== Gente a bordo: cada homem é desenhado à parte, por isso rema com o navio mas mexe-se sozinho =====
-// ângulo com que cada vista do casco foi desenhada
-const VANG={f:0,b:Math.PI,d:P8*2,c:-P8*6,e:-P8*2,g:P8,h:-P8,i:-P8*3,j:-P8*5},ETR=.79;
+// tamanho da gente a bordo
+const ETR=.79;
 // duração de cada imagem dos gestos em ciclo
 const GESB={cabo:[.12,.14,.14,.14,.15,.15,.14,.14,.14,.15,.15],rede:[.167,.167,.167,.2,.212,.212,.212,.212,.35]};
 for(const k in GESB)GESB[k].T=GESB[k].reduce((a,b)=>a+b,0);
@@ -2612,7 +2627,7 @@ const gestoB=(k,t)=>{const D=GESB[k];t=((t%D.T)+D.T)%D.T;for(let i=0;i<D.length;
 // cana do leme, de puxada a empurrada
 const LEME=[10,9,8,0,7,6,5];
 // tamanho e lugar de um ponto do convés no ecrã, para a vista em uso
-function noConves(vw,mi,a,b,c){const A=VANG[vw],co=Math.cos(A),si=Math.sin(A),x=a*co+b*si,y=a*si-b*co,X=(x-y)*32,Y=(x+y)*16;return[mi?-X:X,Y-39.19*c,Y]}
+function noConves(vw,mi,a,b,c){const A=angN(vw),co=Math.cos(A),si=Math.sin(A),x=a*co+b*si,y=a*si-b*co,X=(x-y)*32,Y=(x+y)*16;return[mi?-X:X,Y-39.19*c,Y]}
 // o que o navio está a fazer: alvo, ângulo do alvo e fase do choque
 function lutaNau(u){const o=u.act&&(u.tc&&T.units[u.tc]||u.tg&&T.units[u.tg]||u.tgt&&T.units[u.tgt])||null,b=!o&&u.act&&u.tb&&G.b[u.tb]||null,m=!o&&!b&&u.tl&&u.cs<2?T.units[u.tl]:null;let f=0,an=null,cd=u.cd,P=(u.k==='nau'?1.5:b?2:1.7)/forca(u);
   if(o)an=Math.atan2(o.y-u.y,o.x-u.x);else if(b)an=Math.atan2(b.y+b.s/2-u.y,b.x+b.s/2-u.x);else if(m){an=Math.atan2(m.y-u.y,m.x-u.x);cd=u.cs;P=(u.k==='nau'?1.7:2.2)/forca(u)}
@@ -2637,9 +2652,9 @@ function homemB(u,v,q,i,L,h,mv,mi){const w=hash(u.id*7+i,21),K=q[0],R0=u.k==='na
   return[n,[12,12,17,18][Math.floor(hash(u.id+i,Math.floor(rt*.11+w*9))*4)],alvo]}
 // desenha a gente por cima do casco já desenhado; poe(s, espelhada, X, Y) trata do balanço
 function tripula(u,v,k,n,h,mv,poe,nA,tr){const Q=TRIP[k];if(!Q)return;const L=lutaNau(u),mx=(u.k==='nau'?NAU:u.k==='pir'?PIR:0),hp=mx?clamp(u.hp/mx[u.typ].hp,0,1):1,cheio=k!=='transporte'||u.carga,O=[];
-  const[vw,mi]=V16[n],A=nA!==undefined&&tr<1?V16[nA]:null;
-  Q.forEach((q,i)=>{if(i&&(!cheio||q[0]!=='rede'&&i>=Math.ceil(Q.length*(.4+.6*hp))))return;const H=homemB(u,v,q,i,L,h,mv,mi),a=q[1]+(H[3]||0);let p=noConves(vw,mi,a,q[2],q[3]);if(A){const o=noConves(A[0],A[1],a,q[2],q[3]);p=p.map((c,j)=>lerp(o[j],c,tr))}O.push([p,H])});
-  O.sort((a,b)=>a[0][2]-b[0][2]);for(const[p,H]of O){const[w8,m8]=V8[((Math.round(H[2]/(Math.PI/4))%8)+8)%8],S=q8(H[0],w8);if(!S||S.nada)continue;const s=S[Math.min(H[1],S.length-1)];if(!s)continue;const so=figSh('imi',0);if(so&&!so.nada)poe(escS(so,ETR*.8),0,p[0],p[1],0);poe(escS(s,ETR),m8,p[0],p[1],1)}}
+  const[vw,mi]=vNav(n),A=nA!==undefined&&tr<1?vNav(nA):null;
+  Q.forEach((q,i)=>{if(i&&!cheio)return;const vivo=!i||q[0]==='rede'||i<Math.ceil(Q.length*(.4+.6*hp)),H=homemB(u,v,q,i,L,h,mv,mi),a=q[1]+(H[3]||0),K=caiB(u,v,i,vivo,H);if(!vivo&&!K)return;let p=noConves(vw,mi,a,q[2],q[3]);if(A){const o=noConves(A[0],A[1],a,q[2],q[3]);p=p.map((c,j)=>lerp(o[j],c,tr))}O.push([p,H,K])});
+  O.sort((a,b)=>a[0][2]-b[0][2]);for(const[p,H,K]of O){if(K){poe(escS(K.s,ETR),K.mi,p[0],p[1],0,K.a);continue}const[w8,m8]=V8[((Math.round(H[2]/(Math.PI/4))%8)+8)%8],S=q8(H[0],w8);if(!S||S.nada)continue;const s=S[Math.min(H[1],S.length-1)];if(!s)continue;const so=figSh('imi',0);if(so&&!so.nada)poe(escS(so,ETR*.8),0,p[0],p[1],0);poe(escS(s,ETR),m8,p[0],p[1],1)}}
 
 // ===== Altura do canal dos aquedutos: a água segue ao mesmo nível ou numa rampa suave, e são os pilares que acompanham o terreno =====
 const AQD=[[-1,0,1],[0,-1,2],[1,0,4],[0,1,8]],aqAlt=(x,y,s=1)=>Math.min(vh(x,y),vh(x+s,y),vh(x,y+s),vh(x+s,y+s))*HS;
@@ -2718,7 +2733,7 @@ const temSel=()=>T.nau.length>0||Object.values(G.legs).some(podeSel);
 function fazSel(legs,nau){if(legs.length>1||legs.length&&nau.length)return{legs,...(nau.length?{nau}:{})};return legs.length?{leg:legs[0]}:nau.length?{nau}:null}
 function normGrupo(){const s=UI.sel;UI.sel=fazSel(s.legs.filter(k=>G.legs[k]&&podeSel(G.legs[k])),(s.nau||[]).filter(k=>live(k)))}
 function noRet(b){const x0=Math.min(b[0],b[2]),x1=Math.max(b[0],b[2]),y0=Math.min(b[1],b[3]),y1=Math.max(b[1],b[3]),em=(x,y)=>x>=x0&&x<=x1&&y>=y0&&y<=y1,L=[],N=[];
-  for(const k in G.legs){const l=G.legs[k];if(!podeSel(l))continue;const S=legS(l);let n=0;for(const s of S){const p=w2s(s.x,s.y,12);if(em(p[0],p[1]))n++}if(l.sx!==undefined&&em(l.sx,l.sy)||n>=S.length*.3&&n)L.push(l.id)}
+  for(const k in G.legs){const l=G.legs[k];if(!podeSel(l))continue;const S=legS(l);let n=0;for(const s of S){const p=w2s(s.x,s.y,12+(s.zz||0));if(em(p[0],p[1]))n++}if(l.sx!==undefined&&em(l.sx,l.sy)||n>=S.length*.3&&n)L.push(l.id)}
   for(const u of T.nau){if(u.dead)continue;const p=w2s(u.x,u.y,16);if(em(p[0],p[1])){T.units[u.id]=u;N.push(u.id)}}return fazSel(L,N)}
 const maiorL=L=>L.slice().sort((a,b)=>b.cnt-a.cnt)[0];
 function seguraDedo(g,ja){if(UI.mode||UI.ghost||!temSel())return;const liga=()=>{if(gst!==g||g.mv>=7)return;g.box=[g.x,g.y,g.x,g.y];g.bt=rt;if(!ja)vib(18)};if(ja)liga();else setTimeout(liga,360)}
@@ -2731,7 +2746,7 @@ function desenhaRet(){const b=gst&&gst.box;if(!b)return;const w=b[2]-b[0],h=b[3]
 function dicaRet(){if((META.dicaG||0)>=3||T.dicaG||Object.values(G.legs).filter(podeSel).length+T.nau.length<2)return;T.dicaG=1;META.dicaG=(META.dicaG||0)+1;saveMeta();toast((ING?'To select several units, hold your finger still on the map, then drag.':'Para escolher várias unidades, segura o dedo parado no mapa e depois arrasta.'))}
 
 // ----- painel -----
-function painelGrupo(){const L=selLegs(),N=(UI.sel.nau||[]).map(live).filter(Boolean),t=L.length+(L.length===1?(ING?' legion':' legião'):(ING?' legions':' legiões'))+(N.length?(ING?' and ':' e ')+N.length+(N.length===1?' navio':(ING?' ships':' navios')):''),fm=f=>L.every(l=>l.form===f)?'on':'';
+function painelGrupo(){const L=selLegs(),N=(UI.sel.nau||[]).map(live).filter(Boolean),t=L.length+(L.length===1?(ING?' legion':' legião'):(ING?' legions':' legiões'))+(N.length?(ING?' and ':' e ')+N.length+(N.length===1?(ING?' ship':' navio'):(ING?' ships':' navios')):''),fm=f=>L.every(l=>l.form===f)?'on':'';
   return`<h3>${t}</h3><p>${L.reduce((a,l)=>a+(l.cnt||0),0)}${ING?` soldiers</p>`:` soldados</p>`}${L.map(l=>row(roman(l.n)+' · '+(UN[l.typ].cur||UN[l.typ].n),(l.cnt||0)+'/'+tamL(l))).join('')}${N.map(u=>row(NAU[u.typ].n+' '+roman(u.n),Math.round(u.hp/NAU[u.typ].hp*100)+'%')).join('')}${ING?`<p class="dica">Tap the map to move the group in formation, or an enemy to attack.</p><div class="bts"><button class="bt `:`<p class="dica">Toca no mapa para mover o grupo em formação, ou num inimigo para atacar.</p><div class="bts"><button class="bt `}${fm('linha')}${ING?`" data-a="form" data-v="linha">Line</button><button class="bt `:`" data-a="form" data-v="linha">Linha</button><button class="bt `}${fm('testudo')}" data-a="form" data-v="testudo" ${L.some(l=>!UN[l.typ].cav&&!UN[l.typ].maq)?'':'disabled'}>Testudo</button>${L.some(l=>l.fort)?(ING?'<button class="bt r" data-a="recall">Retreat</button>':'<button class="bt r" data-a="recall">Recuar</button>'):''}${N.length&&(T.by.estaleiro||[]).length?(ING?'<button class="bt r" data-a="porto">Return to port</button>':'<button class="bt r" data-a="porto">Voltar ao porto</button>'):''}</div>`}
 
 // ----- ordens ao grupo -----
@@ -2757,6 +2772,45 @@ function ordGrupo(x,y,p,t,eB){const L=selLegs().filter(l=>l.mode!=='debandada'&&
   else if(eB){k='atk';for(const l of L)n+=atacaEdif(l,eB)?1:0;if(n){T.atk={id:0,ids:[],b:eB.id,t:rt};if(G.bat.fase==='luta')UI.tipOff=0}}
   else{const m=agua(p[0],p[1]),q=m?terraPerto(p):!T.ass&&wallPick(x,y)||p;if(N.length)n+=navegaTodos(N,p[0],p[1],0);if(q&&inb(Math.floor(q[0]),Math.floor(q[1])))n+=moveGrupo(L,q);if(n){T.marca={x:p[0],y:p[1],t:rt};const b=!m&&bAt(Math.floor(q[0]),Math.floor(q[1]));if(b&&b.t==='muralha')k='man'}}
   if(n){vib(10);snd('tap');const o=L.filter(l=>l.mode==='ordem');if(o.length)fala(maiorL(o),k)}else toast(t&&t.k==='pir'?(ING?'Only ships, archers and siege engines can hit ships.':'Só os navios, os arqueiros e as máquinas de tiro atingem navios.'):(ING?'The group cannot go there.':'O grupo não consegue ir para aí.'));inspect()}
+
+// ===== Quedas: quem morre cai conforme o lado de onde veio o golpe =====
+// folhas q0…q4: para trás, (1 livre), de lado, golpe nas costas, sem sentidos. Cavalos: q0 mergulha, q1 tomba de lado
+// instante de cada imagem, em segundos (os mesmos de tools3d/quedas.mjs)
+const TQUEDA={p:[.05,.12,.19,.26,.33,.4,.47,.54,.61,.68,.76,.85,.96,1.1,1.28,1.5],c:[.054,.13,.205,.281,.356,.432,.508,.583,.659,.734,.821,.918,1.037,1.188,1.382,1.62],e:[.071,.17,.27,.369,.469,.568,.667,.767,.866,.966,1.079,1.207,1.363,1.562,1.818,2.13]};
+// figura exata que estava no ecrã
+const figM=f=>fig3n(f.typ,Math.floor(hash(f.id||0,3)*(NV3[f.typ]||1)));
+function escolheQ(f,nm,h){const w=hash(f.id||0,29),tem=q=>A3F['q'+q+nm+'_f'];let L;if(f.de===undefined)L=[4,3,2,0];else{const a=Math.abs(dang(f.de,h));L=a<.95?w<.6?[0]:w<.88?[4,2]:[2]:a<2.2?w<.65?[2]:[4,0]:w<.78?[3]:[4,3]}
+  for(const q of[...L,2,1,0])if(tem(q))return q;return-1}
+// imagem da queda num instante t. null enquanto a folha não abriu
+function quedaIm(nm,q,vw,t){const S=f3('q'+q+nm+'_'+vw);if(!S)return null;const T=TQUEDA[nm==='elefante'?'e':nm==='equites'||nm==='cavalob'?'c':'p'];let i=0;while(i<S.length-1&&T[i+1]<=t)i++;return S[i]}
+function drawMorto(f,x,y){const D=(EN[f.typ]||UN[f.typ]||{}),v=f.v||{s:0,h:0},[vw,mi]=V8[v.s||0];cx.globalAlpha=clamp((f.T-f.t)/2.5,0,1);
+  if(D.maq){const q=q8('destroco',vw==='b'||vw==='c'?'b':'f');if(q)blitM(q[f.typ==='carrob'||f.typ==='onagro'?0:q.length>1?1:0],mi,x,y);if(f.t<9)smoke(x,y-10,.35*(1-f.t/9),f.id||1);cx.globalAlpha=1;return}
+  const nm=figM(f);if(f.q===undefined){f.q=escolheQ(f,nm,v.h||0);f.rq=.9+hash(f.id||0,31)*.22}const ele=f.typ==='elefante',e=ele?1:TAMP*(.955+hash(f.id||0,11)*.09);
+  let s=f.q<0?null:quedaIm(nm,f.q,vw,(f.t-(f.t0||0))*f.rq);if(s){if(f.t0===undefined)f.t0=f.t}else{const q=q8(nm,vw);if(q)s=q[Math.min(ele?8:NPQ,q.length-1)]}
+  if(s){const k=clamp((f.t-(f.t0||0))/.9);somb(x,y,ele?.4:.05+.17*k,v.h||0);blitM(escS(s,e),mi,x,y)}cx.globalAlpha=1}
+// tripulação: quando o navio perde gente, os homens caem no convés e ficam lá um pouco. Devolve a imagem ou null
+function caiB(u,v,i,vivo,H){const C=v.cq=v.cq||{};if(vivo){C[i]={n:H[0],d:H[2]};return null}const c=C[i];if(!c)return null;if(c.t===undefined){if(!/^(hastati|sagittarii|saqueador|guerreiro|arqueiro)/.test(c.n)){c.n=c.n==='escR'?'hastati':c.n==='escB'?'saqueador0':c.n==='timao'||c.n==='cabo'||c.n==='rede'?'':c.n;if(!c.n)return null}c.t=rt;c.q=[0,2,3,4,2][Math.floor(hash(u.id*3+i,17)*5)]}
+  const t=rt-c.t;if(t>7)return null;const w=V8[((Math.round(c.d/(Math.PI/4))%8)+8)%8];let s=quedaIm(c.n,c.q,w[0],t-(c.t0||0));if(s){if(c.t0===undefined)c.t0=t}else{const q=q8(c.n,w[0]);s=q&&q[Math.min(NPQ,q.length-1)]}return s?{s,mi:w[1],a:clamp((7-t)/1.5)}:null}
+
+// ===== Pontes em arco: quem passa por cima sobe e desce, e os barcos passam por baixo com o mastro deitado =====
+// os mesmos números da ponte em tools3d/edificios.mjs
+const PNZ=[.05,.5,.86,1.02],PNT=[.5,.4,.16,0];
+const ponteZ=(a,b,x)=>{const s=a<=b?1:-1,q=b>=a?1:-1,t0=a===b?PNT[a]:PNT[a]*s,t1=a===b?-PNT[b]:PNT[b]*q,x2=x*x,x3=x2*x;return PNZ[a]*(2*x3-3*x2+1)+t0*(x3-2*x2+x)+PNZ[b]*(3*x2-2*x3)+t1*(x3-x2)};
+const ponteEm=(x,y)=>{const b=bAt(Math.floor(x),Math.floor(y));return b&&b.t==='ponte'?b:null};
+const chaoP=b=>Math.min(vh(b.x,b.y),vh(b.x+1,b.y+1),vh(b.x+1,b.y),vh(b.x,b.y+1))*HS;
+// altura do tabuleiro no ecrã, contada a partir do mar. null fora de uma ponte
+function pontAlt(x,y){const b=ponteEm(x,y);if(!b)return null;const ax=eixoPonte(b),[a,c]=nivPonte(b.x,b.y,ax);return chaoP(b)+ponteZ(a,c,ax==='x'?x-b.x:y-b.y)*39.19+.5}
+// lugar na ordem de desenho: por cima do tabuleiro e atrás da guarda da frente
+const dPonte=(x,y)=>{const X=Math.floor(x),Y=Math.floor(y),b=ponteEm(x,y),f=eixoPonte(b)==='x'?x-X:y-Y;return X+Y+2.07+f*.42+(x-X+y-Y-f)*.1};
+function pecasPonte(b,wx,wy,L,o,dm){const g=chaoP(b),d=b.x+b.y;if(o.a)L.push({d:d+.5,s:e3('pontp_'+o.ax+'_'+o.a)||NADA,x:wx,y:wy-g});L.push({d:d+1.05,s:bSpr('ponte',0,o,dm),x:wx,y:wy-g,b});L.push({d:d+2.6,s:bSpr('ponte',0,{...o,pt:'g'},0),x:wx,y:wy-g,tapa:b})}
+// navio perto de uma ponte: por baixo do tabuleiro, ou à frente dela já do outro lado
+function dNavio(u,x,y,h){const l=casco(u)[0]*.5+.35,c=Math.cos(h),s=Math.sin(h);for(let k=0;k<=l;k+=.24)for(const q of k?[k,-k]:[0]){const b=ponteEm(x+c*q,y+s*q);if(b)return b.x+b.y+1}
+  let d=x+y;const X=Math.floor(x),Y=Math.floor(y);for(let k=1;k<4;k++)for(const[a,e,w]of[[0,-k,'x'],[-k,0,'y']]){const b=ponteEm(X+a,Y+e);if(b&&eixoPonte(b)===w)d=Math.max(d,b.x+b.y+2.65)}return d}
+// o mastro baixa quando há uma ponte por cima ou logo à frente
+function mastroBaixo(u,v,mv){const l=casco(u)[0]*.5,c=Math.cos(v.h),s=Math.sin(v.h),V=(a,e)=>{for(let q=a;q<=e;q+=.4)if(ponteEm(v.x+c*q,v.y+s*q))return 1;return 0};if(V(-l-.3,l+.3))return 1;if(!mv)return v.mq&&V(-l-1,l+1.4)?1:0;if(V(l,l+2.7))return 1;
+  const p=u.path;if(p)for(let i=u.pi;i<Math.min(p.length,u.pi+4);i++)if(G.b[G.bid[p[i]]]&&G.b[G.bid[p[i]]].t==='ponte')return 1;return 0}
+// ponto do tabuleiro debaixo do dedo, ou null
+function tocaPonte(x,y){for(let h=46;h>2;h-=4){const q=s2t(x,y+h*cam.z),a=pontAlt(q[0],q[1]);if(a!==null&&Math.abs(a-hAt(clamp(q[0],0,G.N-.01),clamp(q[1],0,G.N-.01))*HS-h)<3.2)return q}return null}
 
 // ===== Interface: HUD, barra, inspetor, painéis =====
 const $=s=>document.querySelector(s),UI={mode:null,ghost:null,sel:null,ov:null,cat:null,tipOff:-1};
@@ -3197,7 +3251,7 @@ function hudBat(){const b=G.bat,w=G.warn[0],p=b.fase==='prep',o=b.tipo==='forte'
   const d=p?(b.tipo==='mar'?(ING?'Tap a ship, then the sea to place it.':'Toca num navio e depois no mar para o colocar.'):(ING?'Tap a standard, then the map to place the legion.':'Toca num estandarte e depois no mapa para colocar a legião.'))+(T.ass?(ING?' Break the gate and take the chief\'s house.':' Derruba o portão e toma a casa do chefe.'):(ING?' The enemy waits.':' O inimigo espera.')):'';H('#tip',d&&UI.tipOff!==0?`<div class="pn"><span>${d}${ING?`</span><button class="x" data-a="tipx" aria-label="Hide">`:`</span><button class="x" data-a="tipx" aria-label="Esconder">`}${ic('x','width:13px;height:13px')}</button></div>`:'');
   buildBar();mini();inspect();if(UI.ghost)conf()}
 function barBat(){const b=G.bat,o=b.tipo==='forte'||b.tipo==='cidade',A=LV().allow,L=Object.values(G.legs).filter(l=>!l.away).slice(0,8);$('#bar').classList.toggle('muitas',L.length>5);
-  const ch=T.nau.length&&b.tipo==='mar'?`<button class="lg ${UI.sel&&UI.sel.nau&&UI.sel.nau.length===T.nau.length?'on':''}${ING?`" data-a="frota"><b>All</b><small>`:`" data-a="frota"><b>Toda</b><small>`}${T.nau.length}${ING?` ships</small></button>`:` navios</small></button>`}`+T.nau.slice(0,10).map(u=>`<button class="lg ${UI.sel&&UI.sel.nau&&UI.sel.nau.includes(u.id)?'on':''}" data-a="gonau" data-v="${u.id}"><b>${roman(u.n)}</b><small>${NAU[u.typ].n}</small><i><u style="width:${Math.round(u.hp/NAU[u.typ].hp*20)*5}%"></u></i></button>`).join(''):(L.length>1?`<button class="lg ${selLegs().length===L.filter(podeSel).length&&selLegs().length>1?'on':''}" data-a="todas"><b>Todas</b><small>${L.length}${ING?` legions</small></button>`:` legiões</small></button>`}`:'')+L.map(l=>{const n=legS(l).length;return`<button class="lg ${legSel(l)?'on':''} ${n?'':'fim'}" data-a="golegs" data-v="${l.id}"><b>${roman(l.n)}</b><small>${UN[l.typ].cur||UN[l.typ].n}</small><i><u style="width:${Math.round(n/tamL(l)*20)*5}%"></u></i></button>`}).join('')+(T.nau.length?`${ING?`<button class="lg" data-a="frota"><b>Fleet</b><small>`:`<button class="lg" data-a="frota"><b>Frota</b><small>`}${T.nau.length}${ING?` ships</small></button>`:` navios</small></button>`}`:'');
+  const ch=T.nau.length&&b.tipo==='mar'?`<button class="lg ${UI.sel&&UI.sel.nau&&UI.sel.nau.length===T.nau.length?'on':''}${ING?`" data-a="frota"><b>All</b><small>`:`" data-a="frota"><b>Toda</b><small>`}${T.nau.length}${ING?` ships</small></button>`:` navios</small></button>`}`+T.nau.slice(0,10).map(u=>`<button class="lg ${UI.sel&&UI.sel.nau&&UI.sel.nau.includes(u.id)?'on':''}" data-a="gonau" data-v="${u.id}"><b>${roman(u.n)}</b><small>${NAU[u.typ].n}</small><i><u style="width:${Math.round(u.hp/NAU[u.typ].hp*20)*5}%"></u></i></button>`).join(''):(L.length>1?`<button class="lg ${selLegs().length===L.filter(podeSel).length&&selLegs().length>1?'on':''}${ING?`" data-a="todas"><b>All</b><small>`:`" data-a="todas"><b>Todas</b><small>`}${L.length}${ING?` legions</small></button>`:` legiões</small></button>`}`:'')+L.map(l=>{const n=legS(l).length;return`<button class="lg ${legSel(l)?'on':''} ${n?'':'fim'}" data-a="golegs" data-v="${l.id}"><b>${roman(l.n)}</b><small>${UN[l.typ].cur||UN[l.typ].n}</small><i><u style="width:${Math.round(n/tamL(l)*20)*5}%"></u></i></button>`}).join('')+(T.nau.length?`${ING?`<button class="lg" data-a="frota"><b>Fleet</b><small>`:`<button class="lg" data-a="frota"><b>Frota</b><small>`}${T.nau.length}${ING?` ships</small></button>`:` navios</small></button>`}`:'');
   return ch+(o?`<span class="sep"></span>${['muralha','vigia','escorpiao','balista'].filter(t=>A.includes(t)).map(t=>`<button data-a="tool" data-v="${t}" class="${UI.mode&&UI.mode.t===t?'on':''} ${G.money<B[t].c?'poor':''}"><img src="${thumb(t)}" alt="">${B[t].c} Dn</button>`).join('')}<button data-a="tool" data-v="reparar" class="${UI.mode&&UI.mode.t==='reparar'?'on':''}">${ic('martelo')}${ING?`Repair</button>`:`Reparar</button>`}${btTudo()}<button data-a="bref">${ic('escudo')}${ING?`Reinforcements</button>`:`Reforços</button>`}`:'')}
 function refDlg(){const F=faltaB(),pode=G.bat.fase==='pausa',n=Object.keys(G.legs).length;modal(`${ING?`<h2>Reinforcements</h2><p>`:`<h2>Reforços</h2><p>`}${pode?(ING?'You have ':'Tens ')+fmt(G.money)+' Dn.':(ING?'Reinforcements only arrive between waves.':'Os reforços só chegam entre vagas.')}${ING?`</p><div class="cols"><div><h4>Fill up legions</h4>`:`</p><div class="cols"><div><h4>Completar legiões</h4>`}${F.length?F.map(([l,k,c])=>`<div class="row" style="align-items:center"><span><b>${legN(l)}</b><br>${UN[l.typ].n}${ING?`, missing `:`, faltam `}${k}</span><button class="bt r" style="flex:0 0 auto" data-a="bcompl" data-v="${l.id}" ${pode&&G.money>=c?'':'disabled'}>${c} Dn</button></div>`).join('')+(F.length>1?`<div class="bts"><button class="bt" data-a="bcompl" data-v="0" ${pode?'':'disabled'}${ING?`>Fill up as many as possible</button></div>`:`>Completar todas as que puder</button></div>`}`:''):(ING?'<p>The legions are full.</p>':'<p>As legiões estão completas.</p>')}${ING?`</div><div><h4>New legion (`:`</div><div><h4>Nova legião (`}${n}${ING?` of 8)</h4>`:` de 8)</h4>`}${Object.keys(UN).map(t=>`<div class="row" style="align-items:center"><span>${UN[t].n}${abreB(t)?UN[t].maq?' <small>(4)</small>':'':`${ING?`<br><small>after wave `:`<br><small>depois da vaga `}${t==='carrob'?3:6}</small>`}</span><button class="bt" style="flex:0 0 auto" data-a="bnova" data-v="${t}" ${pode&&abreB(t)&&n<8&&G.money>=novaLegC(t)?'':'disabled'}>${novaLegC(t)} Dn</button></div>`).join('')}</div></div>`,{w:640})}
 function menuBat(){if(T.ass)return menuAss();modal(`<h2>${BTIPO[G.bat.tipo].n}${ING?`</h2><div class="bts"><button class="bt r" data-a="close">Continue</button><button class="bt" data-a="brep">Restart</button><button class="bt" data-a="bmuda">Change choices</button><button class="bt z" data-a="title">Exit to the map</button></div><h4>Game</h4><div class="bts"><button class="bt" data-a="som">`:`</h2><div class="bts"><button class="bt r" data-a="close">Continuar</button><button class="bt" data-a="brep">Recomeçar</button><button class="bt" data-a="bmuda">Mudar escolhas</button><button class="bt z" data-a="title">Sair para o mapa</button></div><h4>Jogo</h4><div class="bts"><button class="bt" data-a="som">`}${ic('som')}${ING?` Sound</button><button class="bt" data-a="opc" data-v="semFx">Effects: `:` Som</button><button class="bt" data-a="opc" data-v="semFx">Efeitos: `}${META.semFx?(ING?'low':'baixos'):(ING?'high':'altos')}${ING?`</button><button class="bt" data-a="help">How to play</button><button class="bt" data-a="medalhas">Medals `:`</button><button class="bt" data-a="help">Como jogar</button><button class="bt" data-a="medalhas">Medalhas `}${nMed()}${ING?`</button><button class="bt" data-a="priv">Privacy</button></div>`:`</button><button class="bt" data-a="priv">Privacidade</button></div>`}`,{w:560})}
@@ -3447,17 +3501,17 @@ function up(e){if(!PT.delete(e.pointerId)||!gst)return;UI.pre=null;if(gst.k==='p
   if(g.mv>=7){if(UI.ghost&&UI.ghost.drag)setGhost(UI.ghost.cells);return}
   if(UI.mode){setGhost(cellsFor(UI.mode.t,g.a,g.a));return}
   if(UI.cat!==null){UI.cat=null;buildBar();return}tap(g.x,g.y)}
-function tap(x,y){const p=s2t(x,y);
+function tap(x,y){const pq=tocaPonte(x,y),p=pq&&!(UI.sel&&UI.sel.nau&&!UI.sel.legs)?pq:s2t(x,y);
   let best=null,bd=24;for(const k in G.legs){const l=G.legs[k];if(l.away||l.sx===undefined)continue;const d=Math.hypot(l.sx-x,l.sy-y);if(d<bd){bd=d;best=l}}
   if(best){UI.sel=UI.sel&&UI.sel.leg===best.id?null:{leg:best.id};snd('tap');if(UI.sel)fala(best,'sel');inspect();return}
-  const rn=Math.max(24,38*cam.z);let u=null;bd=Math.max(22,rn);for(const q of G.u){if(q.dead||q.del>0||q.k==='sol')continue;const s=w2s(q.x,q.y,q.k==='nau'||q.k==='pir'?22:12),nv=q.k==='nau'||q.k==='pir',d=nv?Math.min(...pontosC(q).map(c=>{const a=w2s(c[0],c[1],10);return Math.hypot(a[0]-x,a[1]-y)}),Math.hypot(s[0]-x,s[1]-y)):Math.hypot(s[0]-x,s[1]-y);const e=nv?d*22/rn:d;if(e<(q.k==='ini'||q.k==='nau'||q.k==='pir'?Math.min(bd,22):Math.min(bd,13))){bd=e;u=q}}
+  const rn=Math.max(24,38*cam.z);let u=null;bd=Math.max(22,rn);for(const q of G.u){if(q.dead||q.del>0||q.k==='sol')continue;const s=w2s(q.x,q.y,q.k==='nau'||q.k==='pir'?22:12+(q.zz||0)),nv=q.k==='nau'||q.k==='pir',d=nv?Math.min(...pontosC(q).map(c=>{const a=w2s(c[0],c[1],10);return Math.hypot(a[0]-x,a[1]-y)}),Math.hypot(s[0]-x,s[1]-y)):Math.hypot(s[0]-x,s[1]-y);const e=nv?d*22/rn:d;if(e<(q.k==='ini'||q.k==='nau'||q.k==='pir'?Math.min(bd,22):Math.min(bd,13))){bd=e;u=q}}
   if(UI.sel&&UI.sel.legs){const e=T.ass?edAlvo(x,y):null,t=u&&(u.k==='ini'||u.k==='pir')&&!(e&&B[e.t].wall&&bd>9)?u:null;return ordGrupo(x,y,p,t,e)}
   if(UI.sel&&UI.sel.leg&&G.legs[UI.sel.leg]){const l=G.legs[UI.sel.leg],eB=T.ass?edAlvo(x,y):null,t=u&&(u.k==='ini'||u.k==='pir')&&!(eB&&B[eB.t].wall&&bd>9&&!(UN[l.typ].rng&&!UN[l.typ].maq))?u:null;if(l.mode==='debandada')return toast((ING?'The legion has routed.':'A legião está em debandada.'),'alerta');if(!legS(l).length)return toast((ING?'This legion has no soldiers yet.':'Esta legião ainda não tem soldados.'));if(t&&t.k==='pir'){if(!UN[l.typ].rng)return toast((ING?'Only archers and shooting engines can hit ships.':'Só os arqueiros e as máquinas de tiro atingem navios.'));const q=atacaNavio(l,t);if(q){if(q===2)toast((ING?'The ship is out of range. The legion waits for it on the beach.':'O navio está fora do alcance. A legião espera por ele na praia.'));vib(10);snd('tap');fala(l,'atk');T.atk=visados(t,T.pir,0)}else toast((ING?'The ship is far from the coast.':'O navio está longe da costa.'));inspect();return}if(T.ass&&t&&!alcanca(l,t.x,t.y)){const q=UN[l.typ].rng&&postoTiro(l,t);if(q&&order(l,q[0],q[1])){vib(10);snd('tap');fala(l,'atk');T.atk=visados(t,T.ini,2)}else toast((ING?'Clear a way first: break the gate or the wall.':'Primeiro abre caminho: derruba o portão ou a muralha.'));inspect();return}if(T.ass&&!t){const e=eB;if(e){const r=atacaEdif(l,e);if(r){vib(10);snd('tap');fala(l,'atk');T.atk={id:0,ids:[],b:e.id,t:rt};if(G.bat.fase==='luta')UI.tipOff=0}else toast(UN[l.typ].maq?(ING?'The engines cannot get there.':'As máquinas não chegam lá.'):(ING?'Clear a way first: break the gate or the wall.':'Primeiro abre caminho: derruba o portão ou a muralha.'));inspect();return}}const q=t?[t.x,t.y]:!T.ass&&wallPick(x,y)||p;if(order(l,q[0],q[1],t?t.id:0)){vib(10);snd('tap');fala(l,t?'atk':l.mode==='recuo'?'rec':(B[(bAt(Math.floor(q[0]),Math.floor(q[1]))||{}).t]||{}).wall?'man':'move');T.atk=t?visados(t,T.ini,4):null}else toast((ING?'The troops cannot get there.':'As tropas não conseguem ir para aí.'));inspect();return}
   if(UI.sel&&UI.sel.nau&&!(u&&u.k==='nau'&&bd<16&&!UI.sel.nau.includes(u.id))){const L=UI.sel.nau.map(live).filter(Boolean),t=u&&(u.k==='pir'||u.k==='ini')?u:null,n=t&&t.k==='ini'?costear(L,t):t?navegaTodos(L,t.x,t.y,t.id):navegaTodos(L,p[0],p[1],0);if(n){vib(10);snd('tap');if(t)T.atk=visados(t,t.k==='pir'?T.pir:T.ini,t.k==='pir'?0:2);else T.marca={x:p[0],y:p[1],t:rt};inspect();return}if(t&&t.k==='ini'){toast((ING?'That enemy is far from the sea.':'Esse inimigo está longe do mar.'));return}if(!u&&!bAt(Math.floor(p[0]),Math.floor(p[1]))){toast((ING?'Ships can only sail on the sea.':'Os navios só navegam no mar.'));return}}
   if(u&&u.k==='nau'){T.units[u.id]=u;UI.sel={nau:[u.id]};snd('tap');inspect();return}
   if(u){UI.sel={u:u.id};T.units[u.id]=u;inspect();return}
   // edifícios altos: procura à frente do ponto tocado
-  let b=null;for(const h of[0,16,30,46]){const q=s2t(x,y+h*cam.z),o=bAt(Math.floor(q[0]),Math.floor(q[1]));if(o&&(h===0||(HGT[o.t]||34)>h+14)){b=o;break}}
+  let b=pq&&ponteEm(...pq);if(!b)for(const h of[0,16,30,46]){const q=s2t(x,y+h*cam.z),o=bAt(Math.floor(q[0]),Math.floor(q[1]));if(o&&(h===0||(HGT[o.t]||34)>h+14)){b=o;break}}
   UI.sel=b?{b:b.id}:null;if(b)snd('tap');inspect()}
 function edAlvo(x,y){for(const h of[0,16,31,46,60]){const q=s2t(x,y+h*cam.z),o=bAt(Math.floor(q[0]),Math.floor(q[1]));if(o&&(h===0||(HGT[o.t]||34)>h+10))return o}return null}
 function wallPick(x,y){for(const h of[31,16]){const q=s2t(x,y+h*cam.z),o=bAt(Math.floor(q[0]),Math.floor(q[1]));if(o&&o.t==='muralha')return q}return null}
